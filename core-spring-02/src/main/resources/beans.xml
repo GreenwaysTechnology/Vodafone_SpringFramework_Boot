@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="
+        http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
+    <!--    tell spring that hey spring create object of this class-->
+    <beans>
+        <bean id="customer" class="com.vodofone.spring.Customer">
+            <!--         setter  -->
+            <property name="ID" value="100"/>
+            <property name="name" value="Subramanian Murugan"/>
+        </bean>
+        <bean id="employee" class="com.vodofone.spring.Employee">
+            <!--            constructor injection-->
+            <constructor-arg name="ID" value="1000"/>
+            <constructor-arg name="name" value="Subramanian Murugan"/>
+        </bean>
+        <!--        reference types-->
+        <bean id="emailService" class="com.vodofone.spring.EmailService"/>
+        <bean id="notificationService" class="com.vodofone.spring.NotificationService">
+            <constructor-arg name="emailService" ref="emailService"/>
+        </bean>
+
+        <!--        Interfaces-->
+        <bean id="sql" class="com.vodofone.spring.interfaces.SQLRepositoryImpl"/>
+        <bean id="nosql" class="com.vodofone.spring.interfaces.NoSQLReposiotryImpl"/>
+        <bean id="customerDAO" class="com.vodofone.spring.interfaces.CustomerDAO">
+            <constructor-arg name="repository" ref="nosql"/>
+        </bean>
+        <bean id="factoryBean" class="com.vodofone.spring.factorybeans.UserService" factory-method="getInstance"/>
+
+        <!--        Single ton-->
+        <!--        <bean id="SinglescopeBean" scope="singleton" class="com.vodofone.spring.scope.GreeterService"/>-->
+        <!--        Prototype-->
+        <bean id="ProtoTypescopeBean" scope="prototype" class="com.vodofone.spring.scope.GreeterService"/>
+
+        <bean id="orderAutoWireBean" class="com.vodofone.spring.autowire.Order">
+            <property name="orderValue" value="1000.900"/>
+        </bean>
+        <!--        autowire-->
+        <bean id="custAutoWire" class="com.vodofone.spring.autowire.Customer" autowire="byType">
+            <property name="name" value="Subramanian"/>
+            <property name="id" value="1"/>
+        </bean>
+        <!--        life cycles-->
+        <bean id="database" class="com.vodofone.spring.lifecycles.DatabaseConnection" destroy-method="destroy" init-method="init"/>
+    </beans>
+</beans>
