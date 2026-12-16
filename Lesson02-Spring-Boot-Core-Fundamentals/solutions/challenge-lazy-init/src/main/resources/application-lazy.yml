@@ -1,0 +1,6 @@
+# Profile "lazy" (Challenge): create every bean on first use instead of at startup.
+# Faster startup and less memory for beans nobody uses - but configuration errors
+# now show up on the first request instead of at startup.
+spring:
+  main:
+    lazy-initialization: true

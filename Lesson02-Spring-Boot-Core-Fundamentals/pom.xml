@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Convenience aggregator for the trainer: builds and tests every Lesson 02 project in one go.
+      mvn clean verify
+  Each lab / solution is also a standalone project - students open them individually in the IDE.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.telvora.training</groupId>
+    <artifactId>lesson02-all</artifactId>
+    <version>2.0.0</version>
+    <packaging>pom</packaging>
+    <name>Lesson 02 | all labs and solutions</name>
+
+    <modules>
+        <module>labs/lab1-boot-architecture</module>
+        <module>labs/lab2-ioc-di</module>
+        <module>labs/lab3-scopes-lifecycle</module>
+        <module>labs/lab4-config-profiles</module>
+        <module>labs/lab5-runners-cli</module>
+        <module>solutions/ex2-jetty-starter</module>
+        <module>solutions/ex3-payment-registry</module>
+        <module>solutions/ex4-timing-proxy</module>
+        <module>solutions/ex5-sit-profile-validation</module>
+        <module>solutions/ex6-plan-report-job</module>
+        <module>solutions/challenge-lazy-init</module>
+    </modules>
+</project>

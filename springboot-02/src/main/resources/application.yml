@@ -1,0 +1,30 @@
+# Same settings as old-application.properties, written as YAML.
+# Indentation (spaces only, no tabs) replaces the repeated "users." / "app." prefixes.
+
+spring:
+  application:
+    name: myapp
+  profiles:
+    active: dev          # loads application-dev.yml on top of this file
+
+users:
+  app:
+    name: ${spring.application.name}
+  name: Subramanian Muruan
+  email: sasubrmanian.md@gmail.com
+  city: Coimbatore
+  state: Tamil Nadu
+  age: 30
+  skills:                # a YAML list; binds to List<String> skills
+    - Java
+    - Spring Boot
+    - Microservices
+  address:               # nested object; binds to UserProperties.Address
+    street: Avinashi Road
+    pincode: 641018
+
+# default values, overridden by the active profile's file
+app:
+  environment: Default
+  db:
+    url: jdbc:h2:mem:defaultdb

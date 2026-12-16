@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Telvora recharge-service wiring - classic Spring XML configuration (Spring 1.x/2.x style).
+  The Java classes know NOTHING about Spring. This file decides which object gets which collaborator.
+-->
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+                           https://www.springframework.org/schema/beans/spring-beans.xsd">
+
+    <!-- Repositories (in-memory for now) -->
+    <bean id="subscriberRepository" class="com.telvora.recharge.repository.InMemorySubscriberRepository"/>
+    <bean id="planRepository" class="com.telvora.recharge.repository.InMemoryPlanRepository"/>
+
+    <!-- Payment gateways: two implementations of PaymentGateway -->
+    <bean id="upiPaymentGateway" class="com.telvora.recharge.payment.UpiPaymentGateway"/>
+    <bean id="cardPaymentGateway" class="com.telvora.recharge.payment.CardPaymentGateway"/>
+
+    <!-- Notification: setter (property) injection of a simple value -->
+    <bean id="smsNotificationSender" class="com.telvora.recharge.notification.SmsNotificationSender">
+        <property name="senderId" value="TELVRA"/>
+    </bean>
+
+    <!-- The service: constructor injection of 4 collaborators (in constructor order) -->
+    <bean id="rechargeService" class="com.telvora.recharge.service.RechargeService">
+        <constructor-arg ref="subscriberRepository"/>
+        <constructor-arg ref="planRepository"/>
+        <constructor-arg ref="upiPaymentGateway"/>     <!-- change to cardPaymentGateway: no Java change! -->
+        <constructor-arg ref="smsNotificationSender"/>
+    </bean>
+
+</beans>

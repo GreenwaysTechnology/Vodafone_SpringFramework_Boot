@@ -1,0 +1,13 @@
+# Profile "prod": the production cluster.
+spring:
+  main:
+    banner-mode: off
+
+telvora:
+  recharge:
+    offer:
+      enabled: false   # marketing switches the offer on with a config change, not a code change
+
+info:
+  app:
+    environment: production

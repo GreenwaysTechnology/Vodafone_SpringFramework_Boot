@@ -1,0 +1,10 @@
+# Loaded only when the "dev" profile is active.
+# Keys here override the same keys in application.yml.
+app:
+  environment: Development
+  db:
+    url: jdbc:mysql://localhost:3306/users_dev
+
+users:
+  city: Chennai
+# keys not listed here (users.name, users.state, ...) still come from application.yml

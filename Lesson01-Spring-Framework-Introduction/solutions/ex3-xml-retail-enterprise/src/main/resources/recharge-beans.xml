@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Exercise 3 solution: two recharge channels wired from the SAME classes.
+    retailRechargeService     -> UPI  + SMS    (MyTelvora app, retail POS)
+    enterpriseRechargeService -> Card + E-mail (corporate portal)
+-->
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+                           https://www.springframework.org/schema/beans/spring-beans.xsd">
+
+    <!-- Shared singletons: both services see the same subscribers and plans -->
+    <bean id="subscriberRepository" class="com.telvora.recharge.repository.InMemorySubscriberRepository"/>
+    <bean id="planRepository" class="com.telvora.recharge.repository.InMemoryPlanRepository"/>
+
+    <bean id="upiPaymentGateway" class="com.telvora.recharge.payment.UpiPaymentGateway"/>
+    <bean id="cardPaymentGateway" class="com.telvora.recharge.payment.CardPaymentGateway"/>
+
+    <bean id="smsNotificationSender" class="com.telvora.recharge.notification.SmsNotificationSender">
+        <property name="senderId" value="TELVRA"/>
+    </bean>
+
+    <!-- Task 1: e-mail sender with a property-injected "from" address -->
+    <bean id="emailNotificationSender" class="com.telvora.recharge.notification.EmailNotificationSender">
+        <property name="fromAddress" value="billing@telvora.example"/>
+    </bean>
+
+    <!-- Task 2: retail channel -->
+    <bean id="retailRechargeService" class="com.telvora.recharge.service.RechargeService">
+        <constructor-arg ref="subscriberRepository"/>
+        <constructor-arg ref="planRepository"/>
+        <constructor-arg ref="upiPaymentGateway"/>
+        <constructor-arg ref="smsNotificationSender"/>
+    </bean>
+
+    <!-- Task 3: enterprise channel (index attributes make the argument positions explicit) -->
+    <bean id="enterpriseRechargeService" class="com.telvora.recharge.service.RechargeService">
+        <constructor-arg index="0" ref="subscriberRepository"/>
+        <constructor-arg index="1" ref="planRepository"/>
+        <constructor-arg index="2" ref="cardPaymentGateway"/>
+        <constructor-arg index="3" ref="emailNotificationSender"/>
+    </bean>
+
+</beans>

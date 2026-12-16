@@ -2237,13 +2237,756 @@ Auto-configuration classes are usually applied based on your class path and what
 
     Reduce boiler plate configuration and allow developer to start spring projects with minimal setup (Zero Configuration Philosophy) 
 
-.......................................................................................................................................................................................................................................
-								@EnableAutoconfiguration vs @ComponentScan
-.......................................................................................................................................................................................................................................
-@ComponentScan scans for annotated spring components
-@EnbaleAutoConfiguration is used to enable the auto-configure based on class path and conditional beans
+................................................................................................................................................							Advanced Auto Configuration
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
 
- 					Advanced @EnableAutoConfiguration, will lead new Configuration system
+@EnableAutoConfiguration:
+     It automatically configures beans in the spring application context based on the jar dependencies on your class path, existings beans and application properites
+
+ I have bean called PaymentService , i want to create this bean based on certain conditions,
+lets say if i have selected payment option, only i have create Paymentservice bean otherwise dont create.
+
+Old Spring if you want to create /setup web application, along with database connection
+
+As a developer we need to configure many things manually.
+
+For eg
+1.configure DispatcherServlet
+2.ViewResolver
+3.Json Configuration
+4.WebServer Configuration
+5.Datasource configuration
+6.Transaction configuration
+7.Hibernate configuration
+etc....
+
+in order to run your application, you have to configure lot of infrastructure components.
+			
+					in order to solve this issue  new configuration
+system was introduced called "AutoConfiguration"  ------>Spring boot
+
+SpringBoot is a mini framework which was created on the top of spring framework to solve the above problems - Spring boot is highly advanced autoconfiguration framework.
+
+Key ideas :
+1.Auto Configuration
+     Based on class path and defined beans
+2.Starters
+     New way of defining project dependencies - POM Dependencies
+		spring-boot-web-starters
+				|
+				which includes all default configuration files and dependencies including ready made server(embedded tomcat)
+3.Embeded servers
+           No need for external server deployments (Tomcat,Jetty,Netty)
+4.Actuator 
+          Exposes in built metrics api, health checks apis
+
+				Using spring boot you can do opinioned Development
+		Spring Boot is built on the top of Spring Framework + Auto Configuration + Embedded Server + Convention 
+
+for ex, i want to connect to database called MySQL, i need to configure datasources, connection informations ,transactions, hibernate and jpa configurations...
+In the bean definitions..
+  But in Spring 5.x autoconfiguration helps to configure spring app in easy way based on "opinions" such i want database, i want to build webservice, i want to enable logging, i want to enable caching, i want to enable SomeXXX...
+
+if i want, add that jar in the class path, spring provides most of the common settings to kick start app as quick as possible.
+
+ Spring team, created a separate project based on "auto configuration" , that is called "Spring Boot".
+
+Spring Boot makes it easy to create stand-alone, production-grade Spring based Applications that you can "just run".
+
+We take an opinionated view of the Spring platform and third-party libraries so you can get started with minimum fuss. Most Spring Boot applications need minimal Spring configuration.
+
+Spring Boot Focus Mainly Configuration
+
+1.Build Configuration - lib configuration -pom.xml
+2.Application Configuration - Beans and spring managed components-services ,repositories
+
+Why Spring Boot?
+
+Spring Boot  starters reduces build dependency - POM Dependencies/project dependencies  Autoconfiguration reduces the App Dependency
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+								How to begin with spring boot application?
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+You can create standalone spring boot app 
+You can create web spring boot app
+
+
+
+Spring Boot internal workflow
+
+Your Main Application Class
+
+@SpringBootApplication
+   |
+ Meta-annotations
+    @Configuration + @EnableAutoConfiguration + @ComponentScan
+|
+SpringApplication.run()
+
+1. Prepare Environment
+
+•	Load application.properties / application.yml
+•	Determine active profiles
+•	Prepare environment and properties
+
+2. Create ApplicationContext
+•	Create IoC container
+•	Prepare application context
+
+3. Process Configuration Classes
+
+•	Process @Configuration
+•	Process @ComponentScan
+•	Process @EnableAutoConfiguration
+•	Discover auto-configuration candidates
+
+4. Evaluate Conditions
+•	@ConditionalOnClass
+•	@ConditionalOnMissingBean
+•	@ConditionalOnProperty
+•	Other conditional annotations
+
+5. Register Bean Definitions
+•	Your application beans
+•	Auto-configuration bean definitions
+
+6. Refresh ApplicationContext
+•	Instantiate singleton beans
+•	Perform dependency injection
+•	Apply BeanPostProcessors
+•	Start embedded web server when applicable
+
+Spring Boot Application Ready
+
+
+
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+									Dependency Injection - In Spring Boot
+*********************************************************************************************************************************************************
+
+
+package com.ibm.springboot.di;
+
+import org.springframework.stereotype.Service;
+
+@Service
+public class HelloService {
+
+    public String sayHello(){
+        return  "Hello";
+    }
+}
+
+package com.ibm.springboot.di;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+@Service
+public class GreeterService {
+    @Autowired
+    private HelloService helloService;
+    public String sayGreet(){
+        return helloService.sayHello();
+    }
+}
+
+package com.ibm.springboot.di;
+
+import com.ibm.springboot.HelloWorldSpringBoot;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.ConfigurableApplicationContext;
+
+@SpringBootApplication
+public class DependencyMain {
+    public static void main(String[] args) {
+        ConfigurableApplicationContext context= SpringApplication.run(DependencyMain.class);
+        GreeterService greeterService = context.getBean(GreeterService.class);
+        System.out.println(greeterService.sayGreet());
+
+    }
+}
+
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+						  How opinioned app development works - Auto Configuration Deep 
+								    (Conditional Bean Creations)
+........................................................................................................................................................................................................................................
+
+When building a spring boot app, we sometimes want to only load beans or modules(configurations) into the application context(container) if some conditions met, Be it disable some beans during tests, or react to a certain property in the runtime env.
+
+eg:
+ Some beans work in test env, the same bean i dont want in production env.
+ enable or disable some certain cross cutting concerns.
+  eg:
+    we have built a module that configures security, during dev test, we dont want to have username and passwords every time. so i want to disable the whole security module in local tests.
+
+ if some external resources is available without which they cant work. 
+   for eg: my application should not work if there is no logback.xml file has been found on classpath.
+
+
+- if beans does not exits  / exits
+- if module does not exits / exits
+- if external does not exits  / exits
+
+Declaring Conditional Bean:
+..........................
+In application, you can declare bean any where, optionally we can add condition.
+
+only if this condition is satisfied will the bean added to the application context
+
+
+Syntax: @Condtional 
+ 
+Can be applied at bean level, configuration level ,component level
+
+@Configuration
+class MyBeanConfig {
+
+ @Conditional(...)
+ @Bean
+ public MyBean  getBean(){ 
+       return new MyBean()
+ }
+
+}
+
+Module Level
+
+@Configuration
+@Conditional(...)
+class MyBeanConfig {
+
+ @Bean
+ public MyBean  getBean(){ 
+       return new MyBean()
+ }
+
+}
+
+Component Level
+
+@Component
+@Conditional(...)
+class MyComponent {
+
+ 
+}
+
+Predefined Conditions:
+......................
+1.ConditionalOnProperty 
+   Loads beans based on env property - application.properties
+2.ConditionalOnExpression
+3.ConditionalOnBean
+4.ConditionalOnMissingBean
+5.ConditionalOnResource
+6.ConditionalOnClass
+7.ConditionalOnJava -  version based
+
+etc..
+custom conditions
+Boolean Operators
+Or
+And
+
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+										      Command Line Runner Interface
+........................................................................................................................................................................................................................................
+
+CommandLineRunner interface is used to initialize the some data during app start up,
+which is similar to "Life Cycle Hooks" in Bean...
+CommandLineRunner is not part of any bean, rather part of whole app.
+
+
+Use Cases:
+
+1.Data base mock data initialization
+
+Example:
+
+There are two ways
+
+1.Via interface implementations like traditional OO style
+2.via Functional programming..
+
+
+Interface Implementation:
+..........................
+
+1.Write a separate class and implement interface...
+package com.ibm.spring.boot.clr;
+
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.stereotype.Component;
+
+@Component
+public class Initializer implements CommandLineRunner {
+    @Override
+    public void run(String... args) throws Exception {
+        System.out.println("init...");
+    }
+}
+package com.ibm.spring.boot.clr;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.ConfigurableApplicationContext;
+
+@SpringBootApplication
+public class Main {
+    public static void main(String[] args) {
+        ConfigurableApplicationContext context = SpringApplication.run(com.ibm.spring.boot.SpringBootAppMain.class);
+    }
+}
+
+2.implement interface as part of main class.
+package com.ibm.spring.boot.clr;
+
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.ConfigurableApplicationContext;
+
+@SpringBootApplication
+public class CLRMain implements CommandLineRunner {
+    public static void main(String[] args) {
+        ConfigurableApplicationContext context = SpringApplication.run(CLRMain.class);
+    }
+
+    @Override
+    public void run(String... args) throws Exception {
+        System.out.println("new init");
+    }
+}
+....................................................................................
+	 Functional style - Using java 8 functional programming concepts
+....................................................................................
+Functional Style:
+package com.ibm.springbootbasics.config;
+
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class CommandLineInterfaceFunctionalStyle {
+    public static void main(String[] args) throws Exception {
+        var context = SpringApplication.run(CommandLineInterfaceFunctionalStyle.class);
+
+//        var r=new CommandLineRunner() {
+//            @Override
+//            public void run(String... args) throws Exception {
+//                System.out.println("something is initalized");
+//               System.out.println(args);
+//            }
+//        };
+//        r.run("hello , run");
+//        new CommandLineRunner() {
+//            @Override
+//            public void run(String... args) throws Exception {
+//                System.out.println("something is initalized");
+//                System.out.println(args);
+//            }
+//        }.run();
+        //r.run("hello , run");
+        ((CommandLineRunner) args1 -> {
+            System.out.println("something is initalized");
+            System.out.println(args1);
+        }).run();
+
+    }
+}
+
+.....................................................................................
+		Higher order function pattern-Return Function
+.....................................................................................
+package com.ibm.springbootbasics;
+
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class CommandLineInterfaceHOF {
+    public static void main(String[] args) {
+        var context = SpringApplication.run(CommandLineRunnerSeparate.class);
+        try {
+            runner().run("");
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    //separate method
+    public static CommandLineRunner runner() {
+//        return new CommandLineRunner() {
+//            @Override
+//            public void run(String... args) throws Exception {
+//                System.out.println("runner is initialized");
+//            }
+//        };
+        //lambda version
+        return args -> System.out.println("runner is initialized");
+    }
+}
+.....................................................................................
+	 CommandLineRunner interface ,functional Style,automated bean creations
+....................................................................................
+
+    public static CommandLineRunner runner() {
+
+        //lambda version
+        return args -> System.out.println("runner is initialized");
+    }
+
+      public static void main(String[] args) {
+        var context = SpringApplication.run(CommandLineRunnerSeparate.class);
+        try {
+            runner().run("");
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+In the above pattern, run method need to be called...
+
+package com.ibm.springbootbasics;
+
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.SpringApplication;
+import org.springframework.context.annotation.Bean;
+
+public class CommandLineRunnerBean {
+    public static void main(String[] args) {
+        var context = SpringApplication.run(CommandLineRunnerBean.class);
+
+    }
+
+    @Bean
+    public CommandLineRunner runner() {
+        return args -> System.out.println("Bean runner is initialized");
+    }
+}
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+
+ConditionalBean:
+
+-OnBean - The bean if  threre , what should i do
+
+eg:
+if Mysql dependency (driver jar) in the build path
+     -Create Datasource Object
+           -Add properties - connection string - url,password,userName
+
+
+-OnMissing -Then bean if not there ,what should i do
+  if web missing, then start console container
+
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+									Reading Properties within Property file
+........................................................................................................................................................................................................................................
+
+application.properties
+spring.application.name=IBM Ecommerce
+#Custom application properties
+greeter.message=Hello
+greeter.name=Subramanian Murugan
+
+#property category
+app.name=${spring.application.name}
+app.author=Ibm
+app.version=1.1.0
+app.type=webapp
+
+
+package com.ibm.spring.boot.properties;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
+import org.springframework.stereotype.Service;
+
+@Service
+public class SPELService {
+
+    @Autowired
+    private Environment environment;
+
+    public String getInfo(){
+        return  environment.getProperty("app.name","MyApp");
+    }
+}
+package com.ibm.spring.boot.properties;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.ConfigurableApplicationContext;
+
+import javax.swing.plaf.synth.SynthOptionPaneUI;
+
+
+@SpringBootApplication
+public class SPELMain {
+    public static void main(String[] args) {
+        ConfigurableApplicationContext context= SpringApplication.run(SPELMain.class);
+        SPELService service =context.getBean(SPELService.class);
+        System.out.println(service.getInfo());
+
+    }
+}
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+									Yaml - YML
+
+.properties - extension invented by SUN microsystem for java application configuration
+.tmp - windows config file
+.xml  - web configuration/andorid
+etc...
+
+.yml or yaml - it is modern configuration file format..
+ yaml is more popular in dev ops env- Kubernetes, ansible, cloud
+
+Spring supports yml file format.
+
+
+In projects you can mix and match or single format...
+
+application.yml or application.yaml
+
+How to read yaml properties?
+
+Using @Value annotation
+Using Environment
+Using @ConfigProperties
+
+resources/application.yml
+
+project:
+  name : SpringBoot
+  author: IBM
+
+
+package com.ibm.springbootbasics.yaml;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+@Component
+public class Project {
+
+    @Value("${project.name}")
+    private  String name;
+
+    public String getName(){
+        return  name;
+    }
+}
+package com.ibm.springbootbasics.yaml;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class YamlMain {
+    public static void main(String[] args) {
+        var context = SpringApplication.run(YamlMain.class);
+        var project = context.getBean(Project.class);
+        System.out.println(project.getName());
+    }
+}
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+									Can i Keep the yml file and properties file in the same project
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+
+Yes , You can , but application.properties file properties overrides values in application.yml properties for the same property key
+
+resources/application.properties
+app.name=Google App
+
+resources/application.yml
+app:
+  name: IBM App
+  version: 1.0.0
+  greeting: "Hello From Yaml"
+
+package com.ibm.spring.boot.yml;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+@Service
+public class YAMLService
+{
+    @Value("${app.name}")
+     private String name;
+    public String getName(){
+        return  name;
+    }
+}
+
+package com.ibm.spring.boot.yml;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.ConfigurableApplicationContext;
+
+@SpringBootApplication
+public class YamlMain {
+    public static void main(String[] args) {
+        ConfigurableApplicationContext context = SpringApplication.run(YamlMain.class);
+        System.out.println(context.getBean(YAMLService.class).getName());
+    }
+}
+
+output::
+google app
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+											Profiles and Configuration Properties
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+
+Profiles:
+ Spring Profiles is way to manage environment specific  configurations (dev, prod, test, staging)
+
+Spring profiles let you load different application.properties or application.yml files per environment.
+
+resources/
+     application.properties | yml
+     application.dev.properties | yml
+    application.prod.properties | yml
+
+Inside file how to activate profiles
+
+spring.profiles.active = dev | prod
+
+spring:
+  profiles:
+	active: dev
+
+During runtime :
+   java -jar target/App.jar  --spring.profiles.active=prod
+
+Through Annotation
+
+@Configuration
+@Profile("dev")
+public class DevConfig {
+	//bean definition for development
+}
+
+In order test we create new project.
+
+ We are going to create project using spring initializer 
+.........................................................................................................................................................................................................................................
+										default profile - application.properties or yml
+
+default Profile:
+spring.application.name=springbootprofiles
+
+
+package com.ibm.spring;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class SpringbootprofilesApplication {
+
+	public static void main(String[] args) {
+		SpringApplication.run(SpringbootprofilesApplication.class, args);
+	}
+
+}
+
+After running:
+
+2025-07-31T11:56:43.973+05:30  INFO 27096 --- [springbootprofiles] [           main] c.i.s.SpringbootprofilesApplication      : Starting SpringbootprofilesApplication using Java 17.0.10 with PID 27096 (G:\IBM\2025\Aug\SpringBootAndMicroservices\springframework\springbootprofiles\target\classes started by subu in G:\IBM\2025\Aug\SpringBootAndMicroservices\springframework\springbootprofiles)
+2025-07-31T11:56:43.977+05:30  INFO 27096 --- [springbootprofiles] [           main] c.i.s.SpringbootprofilesApplication      : No active profile set, falling back to 1 default profile: "default"
+2025-07-31T11:56:44.718+05:30  INFO 27096 --- [springbootprofiles] [           main] c.i.s.SpringbootprofilesApplication      : Started SpringbootprofilesApplication in 1.336 seconds (process running for 1.76)
+
+
+Setting/changing profiles:
+spring.application.name=springbootprofiles
+spring.profiles.active=dev
+
+2025-07-31T11:57:47.537+05:30  INFO 30036 --- [springbootprofiles] [           main] c.i.s.SpringbootprofilesApplication      : Starting SpringbootprofilesApplication using Java 17.0.10 with PID 30036 (G:\IBM\2025\Aug\SpringBootAndMicroservices\springframework\springbootprofiles\target\classes started by subu in G:\IBM\2025\Aug\SpringBootAndMicroservices\springframework\springbootprofiles)
+2025-07-31T11:57:47.541+05:30  INFO 30036 --- [springbootprofiles] [           main] c.i.s.SpringbootprofilesApplication      : The following 1 profile is active: "dev"
+2025-07-31T11:57:48.272+05:30  INFO 30036 --- [springbootprofiles] [           main] c.i.s.SpringbootprofilesApplication      : Started SpringbootprofilesApplication in 1.333 seconds (process running for 1.778)
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+										 Read Properties in Production env
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+
+How to make your app for production?
+
+Dev Profile
+src/resources/application.properties -  default or you can change the profiles
+spring.application.name=springbootprofiles
+spring.profiles.active=dev
+app.name=Dev App
+
+Production Profile
+src/resources/application-prod.properties
+spring.application.name=springbootprofiles
+app.name=Production App
+
+mvn clean package
+
+How to switch the Profiles during runtime.
+
+G:\IBM\2025\Aug\SpringBootAndMicroservices\springframework\springbootprofiles>java -jar target/springbootprofiles-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v3.5.4)
+
+2025-07-31T12:10:40.385+05:30  INFO 29032 --- [springbootprofiles] [           main] c.i.s.SpringbootprofilesApplication      : Starting SpringbootprofilesApplication v0.0.1-SNAPSHOT using Java 17.0.10 with PID 29032 (G:\IBM\2025\Aug\SpringBootAndMicroservices\springframework\springbootprofiles\target\springbootprofiles-0.0.1-SNAPSHOT.jar started by subu in G:\IBM\2025\Aug\SpringBootAndMicroservices\springframework\springbootprofiles)
+2025-07-31T12:10:40.390+05:30  INFO 29032 --- [springbootprofiles] [           main] c.i.s.SpringbootprofilesApplication      : The following 1 profile is active: "dev"
+2025-07-31T12:10:41.163+05:30  INFO 29032 --- [springbootprofiles] [           main] c.i.s.SpringbootprofilesApplication      : Started SpringbootprofilesApplication in 1.57 seconds (process running for 2.124)
+Dev App
+
+
+
+G:\IBM\2025\Aug\SpringBootAndMicroservices\springframework\springbootprofiles>java -jar target/springbootprofiles-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v3.5.4)
+
+2025-07-31T12:13:00.555+05:30  INFO 7872 --- [springbootprofiles] [           main] c.i.s.SpringbootprofilesApplication      : Starting SpringbootprofilesApplication v0.0.1-SNAPSHOT using Java 17.0.10 with PID 7872 (G:\IBM\2025\Aug\SpringBootAndMicroservices\springframework\springbootprofiles\target\springbootprofiles-0.0.1-SNAPSHOT.jar started by subu in G:\IBM\2025\Aug\SpringBootAndMicroservices\springframework\springbootprofiles)
+2025-07-31T12:13:00.557+05:30  INFO 7872 --- [springbootprofiles] [           main] c.i.s.SpringbootprofilesApplication      : The following 1 profile is active: "prod"
+2025-07-31T12:13:01.367+05:30  INFO 7872 --- [springbootprofiles] [           main] c.i.s.SpringbootprofilesApplication      : Started SpringbootprofilesApplication in 1.653 seconds (process running for 2.234)
+Production App
+
+Order of Execution:
+Load application.properties first
+  see that spring.profiles.active=dev
+	Then it loads application-dev-yml on top of that
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+
+
+
+How to run spring boot application in commandline:
+
+$env:SPRING_PROFILES_ACTIVE = "prod"
+.\mvnw spring-boot:run
+
+
+
+
+
+
+
+
+
+
+
 
 
 

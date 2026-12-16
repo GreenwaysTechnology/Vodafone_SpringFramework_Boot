@@ -1,0 +1,9 @@
+# Loaded only when the "prod" profile is active.
+app:
+  environment: Production
+  db:
+    url: jdbc:mysql://prod-db-server:3306/users_prod
+
+users:
+  city: Bengaluru
+  state: Karnataka

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Convenience aggregator for the trainer: builds and tests every Lesson 01 project in one go.
+      mvn clean verify
+  Each lab / solution is also a standalone project - students open them individually in the IDE.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.telvora.training</groupId>
+    <artifactId>lesson01-all</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>Lesson 01 | all labs and solutions</name>
+
+    <modules>
+        <module>labs/lab1-plain-java</module>
+        <module>labs/lab2-xml-config</module>
+        <module>labs/lab3-annotation-config</module>
+        <module>labs/lab4-java-config</module>
+        <module>labs/lab5-spring-boot</module>
+        <module>solutions/ex2-plain-java-wallet</module>
+        <module>solutions/ex3-xml-retail-enterprise</module>
+        <module>solutions/ex4-annotation-wallet</module>
+        <module>solutions/ex5-java-config-retail-enterprise</module>
+        <module>solutions/ex6-spring-boot-tuning</module>
+        <module>solutions/challenge-conditional-gateway</module>
+    </modules>
+</project>

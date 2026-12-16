@@ -1,0 +1,18 @@
+# Profile "sit": System Integration Testing, shared by Telvora QA and partner teams.
+# Real SMS (SmsNotificationSender, because the profile is not "dev"), but with the test header,
+# the festival offer switched on for testing, and SIT's own port so it can run beside a dev instance.
+server:
+  port: 18084
+
+telvora:
+  notification:
+    sms:
+      sender-id: TVTEST
+  recharge:
+    transaction-prefix: SIT
+    offer:
+      enabled: true
+
+info:
+  app:
+    environment: sit
