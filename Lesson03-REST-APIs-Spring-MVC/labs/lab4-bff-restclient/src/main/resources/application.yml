@@ -1,0 +1,16 @@
+# mytelvora-bff: the Backend-for-Frontend of the MyTelvora mobile app
+spring:
+  application:
+    name: mytelvora-bff
+  http:
+    clients:                     # every RestClient built from Boot's RestClient.Builder
+      connect-timeout: 2s        # recharge-service down? fail fast
+      read-timeout: 3s           # never let a slow upstream hold a Tomcat thread for long
+
+server:
+  port: 8090                     # Telvora port plan (added in Lesson 03)
+
+telvora:
+  bff:
+    recharge-service:
+      base-url: http://localhost:8084

@@ -1,0 +1,18 @@
+# Profile "dev": developer laptops.
+# - SandboxNotificationSender replaces the real SMS sender (see @Profile on both classes)
+# - the festival offer is switched on, so it can be tested before go-live
+# - every actuator endpoint is exposed
+telvora:
+  recharge:
+    offer:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+
+info:
+  app:
+    environment: development

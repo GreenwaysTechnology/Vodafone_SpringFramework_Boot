@@ -1,0 +1,6 @@
+# Profile "batch": run ONE job from the command line, then exit.
+#   java -jar recharge-service-2.0.0.jar --spring.profiles.active=batch --job=expiry-reminders --days=3
+spring:
+  main:
+    web-application-type: none   # no Tomcat and no port: the JVM ends when the runners are done
+    banner-mode: off

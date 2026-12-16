@@ -1,0 +1,41 @@
+# Telvora recharge-service: configuration shared by ALL environments.
+# Profile files (application-dev.yml, application-prod.yml) override what differs.
+spring:
+  application:
+    name: telvora-recharge-service
+
+server:
+  port: 8084                       # Telvora port plan
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: Telvora recharge-service
+    description: Prepaid recharge orchestration for the Telvora Digital Platform
+    owner: Project Phoenix - Recharge squad
+
+telvora:
+  time-zone: Asia/Kolkata
+  capacity:
+    peak-recharges-per-second: 3000   # New Year midnight peak (system design, Lesson 01)
+  notification:
+    sms:
+      sender-id: TELVRA               # DLT-registered SMS header
+  recharge:                           # bound to RechargeProperties
+    transaction-prefix: RCH
+    max-recharges-per-day: 3          # Exercise 5: velocity rule (read with @Value in RechargeLimiter)
+    offer:
+      enabled: false
+      name: Diwali Dhamaka
+      bonus-data-gb: 2
+      eligible-plans:
+        - TV-PP-299
+        - TV-PP-719

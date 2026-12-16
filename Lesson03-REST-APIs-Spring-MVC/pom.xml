@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Convenience aggregator for the trainer: builds and tests every Lesson 03 project in one go.
+      mvn clean verify
+  Each lab / solution is also a standalone project - students open them individually in the IDE.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.telvora.training</groupId>
+    <artifactId>lesson03-all</artifactId>
+    <version>3.0.0</version>
+    <packaging>pom</packaging>
+    <name>Lesson 03 | all labs and solutions</name>
+
+    <modules>
+        <module>labs/lab1-rest-controllers</module>
+        <module>labs/lab2-inmemory-storage</module>
+        <module>labs/lab3-validation-errors</module>
+        <module>labs/lab4-bff-restclient</module>
+        <module>solutions/ex2-plan-paging</module>
+        <module>solutions/ex3-custom-constraint</module>
+        <module>solutions/ex4-idempotency-key</module>
+        <module>solutions/ex5-daily-limit</module>
+        <module>solutions/ex6-bff-plan-compare</module>
+        <module>solutions/challenge-etag</module>
+    </modules>
+</project>

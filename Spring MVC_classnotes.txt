@@ -1,0 +1,57 @@
+Spring MVC:
+
+1.Dynamic web apps- User interfaces
+2.Web services
+	-SOAP Web service - XML based service
+	-RESTFull Webservice- JSON/XML/PDF etc
+        	-GraphQL 
+
+				RESTFull Webservice- JSON/XML/PDF etc
+						|
+			Blocking REST API  --- NonBlocking REST API
+									|	
+				 |
+			Spring-web			Spring-webflux	
+
+
+How to write the first controller 
+
+package com.vodafone.controllers;
+
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class HelloWorldController {
+
+}
+
+in order identify the  resource(controller), we need url
+  /api/resource/subresource
+
+Write end point, simple java method which may or may not return response
+
+End point is marked with various end points
+
+Return types:
+
+1.String   - string
+2.Object - Like Product,Employee - json
+3.List of Objects - List<Products>,List<Employee> -json
+4.ResponseEntity - It is used to customize the response like adding status code,headers
+
+
+/api/products?filterbyName='ddd'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
