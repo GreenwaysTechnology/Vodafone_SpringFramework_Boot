@@ -2012,6 +2012,238 @@ public class OrderServiceMain {
 
     }
 }
+.....................................................................................................................................................................................................................................,,
+									 Dependency Injection
+...........................................................................................................................................................................................................................................package com.ibm.spring.core.javaconfig;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+@Service
+public class OrderService {
+
+    @Autowired
+    private CustomerService customerService;
+
+    public String getCustomer() {
+        return customerService.getCustomer();
+    }
+}
+package com.ibm.spring.core.javaconfig;
+
+import org.springframework.stereotype.Service;
+
+@Service
+public class CustomerService {
+
+    public String getCustomer() {
+        return "Customer!!!";
+    }
+}
+package com.ibm.spring.core.javaconfig;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration  //beans
+public class AppConfig {
+
+    //<bean id="hello" class="com.ibm.spring.core.javaconfig.Hello"/>
+    @Bean
+    public Hello createHello() {
+        return new Hello();
+    }
+
+    @Bean
+    public CustomerService createCustomer() {
+        return new CustomerService();
+    }
+
+    @Bean
+    public OrderService createOrderService() {
+        return new OrderService();
+    }
+}
+package com.ibm.spring.core.javaconfig;
+
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+
+public class JavaConfigDependencyInjection {
+    public static void main(String[] args) {
+        ApplicationContext context = new AnnotationConfigApplicationContext(AppConfig.class);
+        OrderService orderService = context.getBean(OrderService.class);
+        System.out.println(orderService.getCustomer());
+    }
+}
+
+									Modularity and configuration
+....................................................................................................................................................................................................................................
+Instead of creating/mapping beans in one single place "AppConfig" going to be complex, we can break configurations into multiple configs, then latter we can combine into single config.
+
+modular definition files
+
+1.XML is so complex to maintain when app grows.
+   -In general we can have multiple configurations
+  like
+	projectname-dao.xml
+	cleartrip.dao.xml 
+        cleartrip.service.xml
+        cleartrip.entitis.xml
+	cleartrip.beans.xml
+via Program:
+ConfigurableApplicationContext context = ClassPathXmlApplicationContext("bank-app.xml","account-repo.xml");
+
+or
+ConfigurableApplicationContext context = new ClassPathXmlApplicationContext
+new String[] { "bank-app.xml", "account-repo.xml" });
+
+How to break the configuration in annotations?
+
+customer
+ @Configuration
+ class  CustomerConfig {
+   ///customer beans
+ }
+
+order
+@Configuration
+ class  OrderConfig {
+   ///customer beans
+ }
+accounts
+@Configuration
+ class  AccountsConfig {
+   ///customer beans
+ }
+............
+
+Eg:
+package com.ibm.spring.core.javaconfig;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+public class HelloConfig {
+
+    @Bean
+    public  Hello createHello(){
+        return  new Hello();
+    }
+}
+
+package com.ibm.spring.core.javaconfig;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+public class CustomerConfig {
+    @Bean
+    public  CustomerService createCustomerService(){
+        return  new CustomerService();
+    }
+}
+
+package com.ibm.spring.core.javaconfig;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+public class OrderConfig {
+
+    @Bean
+    public OrderService createOrderService() {
+        return new OrderService();
+    }
+}
+package com.ibm.spring.core.javaconfig;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+
+@Configuration  //beans
+@Import({HelloConfig.class, CustomerConfig.class, OrderConfig.class})
+public class AppConfig {}
+
+package com.ibm.spring.core.javaconfig;
+
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+
+public class JavaConfigDependencyInjection {
+    public static void main(String[] args) {
+        ApplicationContext context = new AnnotationConfigApplicationContext(AppConfig.class);
+        OrderService orderService = context.getBean(OrderService.class);
+        System.out.println(orderService.getCustomer());
+    }
+}
+
+........................................................................................................................................................................................................................................
+								How to remove bean creations from the java config
+.......................................................................................................................................................................................................................................
+@Component-scan === beans.xml <context:component-scan base-package="com.ibm.spring">
+
+Note:
+ Please disable all any code which is written to create beans automatically.
+Note:
+ create new Project 
+
+package com.ibm.spring.core.javaconfig;
+
+import org.springframework.stereotype.Service;
+
+@Service
+public class HelloService {
+    public String sayHello() {
+        return "Hello";
+    }
+}
+
+package com.ibm.spring.core.javaconfig;
+
+import org.springframework.context.annotation.ComponentScan;
+
+@ComponentScan(basePackages = "com.ibm.spring.core")
+public class AppConfig {
+
+}
+package com.ibm.spring.core.javaconfig;
+
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+
+public class JavaConfigMain {
+    public static void main(String[] args) {
+        ApplicationContext context = new AnnotationConfigApplicationContext(AppConfig.class);
+        HelloService helloService = context.getBean(HelloService.class);
+        System.out.println(helloService.sayHello());
+    }
+}
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+										        Auto Configuration
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+Spring allows us automatically configure your spring application based on bean definitions in the "class path"
+
+How to opt-in auto configuration?
+
+@EnableAutoConfiguration
+
+      Enable auto-configuration of the Spring Application Context, attempting to guess and configure beans that you are likely to need. 
+Auto-configuration classes are usually applied based on your class path and what beans you have defined.
+
+    Reduce boiler plate configuration and allow developer to start spring projects with minimal setup (Zero Configuration Philosophy) 
+
+.......................................................................................................................................................................................................................................
+								@EnableAutoconfiguration vs @ComponentScan
+.......................................................................................................................................................................................................................................
+@ComponentScan scans for annotated spring components
+@EnbaleAutoConfiguration is used to enable the auto-configure based on class path and conditional beans
+
+ 					Advanced @EnableAutoConfiguration, will lead new Configuration system
 
 
 

@@ -1,0 +1,3 @@
+# Auto-configuration classes loaded by org.mycompany.autoconfig.AutoConfigImportSelector
+# (Spring Boot uses META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports)
+org.mycompany.autoconfig.NotificationAutoConfiguration
