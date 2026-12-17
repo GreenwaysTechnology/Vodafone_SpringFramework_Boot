@@ -53,6 +53,8 @@ public class ProductService {
 
     // DTO -> Model
     private Product toModel(ProductDTO dto) {
-        return new Product(dto.getId(), dto.getName(), dto.getPrice());
+        // id may be null in the request body; the repository sets the real id
+        int id = dto.getId() != null ? dto.getId() : 0;
+        return new Product(id, dto.getName(), dto.getPrice());
     }
 }

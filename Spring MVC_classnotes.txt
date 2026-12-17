@@ -16,6 +16,36 @@ Spring MVC:
 
 How to write the first controller 
 
+MVC-
+Model -data
+V - View
+C- Controller
+
+Beans types
+component - generic bean
+service- to have biz logic
+repository -to have data access logic
+controller/restcontroller- to write end points
+
+HTTP methods:
+GET - To read data from the server
+GET - To send data and based on data we can retrieve data -PATH parameter,Query Parameter
+POST - To send data to the server to save
+PUT/PATCH - To send data to modify the existing data in the server
+  PUT - To replace the complete resource
+              complete payload
+  PATCH - To replace partial data		
+DELETE - To remove data or hide data.
+
+
+status codes:
+  200 
+  201 - created - POST
+
+Return types
+ 1.plain string  ---- String
+ 2.json             -----List<Something> , Object,ResponseEntity<Object>
+
 package com.vodafone.controllers;
 
 import org.springframework.web.bind.annotation.RestController;
@@ -42,16 +72,70 @@ Return types:
 
 /api/products?filterbyName='ddd'
 
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+						  Exception Handling
+***********************************************************************************************************
+404 - status code - ResponseStatusException
+
+    @GetMapping("/{id}")
+    public ProductDTO getProductById(@PathVariable int id) {
+        return productService.getProductById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Product not found with id: " + id));
+    }
 
 
+Suppose i have 100 controllers  in my application , each may produce exception, so writing exception inside controller may not be suitable, we need to isolate the exception logic separately
+
+Global Exception can be domain wise or generic exception class.
+
+for eg ProductSpecific Exception or Global Excepiton
 
 
+Annotations to handle Gloabal Exceptions:
+
+1.@RestControllerAdvice
+2.@ExceptionHandler
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+								Request Validation
 
 
+when you post data/update data with following payload
+    {
+        "id": 1,
+        "name": "iPhone 16",
+        "price": 79999.0
+    }
+
+This is right data..
+
+    {
+        "id": 1,
+        "name": "",
+        "price": 0
+    }
+here name is missing,product price is 0 , now before inserting to database, i have to validate the incoming payload
+
+Now spring provides validation annotations, through which you can controll.
+
+@Valid
+
+Steps
+pom.xml: added spring-boot-starter-validation.
 
 
+ ProductDTO.java: added rules for the request body:
+  - name: @NotBlank and @Size(min = 2, max = 100)
+  - price: @NotNull and @Positive
 
-
+- ProductController.java:
+  - POST and PATCH bodies now have @Valid.
+  - The {id} path variable on GET, PATCH and DELETE has @Positive.
+  - minPrice and maxPrice have @PositiveOrZero.
+- GlobalExceptionHandler.java: added two validation handlers. One handles a failed @Valid body. The other handles a failed path or query parameter, and also a failed body on an endpoint that validates its path or query parameters too.
+- ErrorResponse.java: added an errors map with one message per field. It only appears when there are field errors.
+- ProductService.java: handles a request body without an id.
 
 
 
