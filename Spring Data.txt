@@ -1,0 +1,238 @@
+			Spring Data – Fundamentals and Architecture
+
+Database:
+ SQL Database
+   oracle,mysql,postgres
+ NOSQL Database
+  Document databases - Mongodb
+  key-value - Redis
+  etc
+
+Java and database connectivity 
+JDBC
+
+java and SQL Developement
+
+java is object oriented, where as Sql is different syntax.
+
+row and column-mapped against java object
+
+orders ------->DTO object OrdersDTO / Entity 
+
+ORM - Object Relational Mapping:
+  It is technology to reduce gap between objects and sql.
+
+Developers need not write any sql queries ,getting data, mapping data against objects
+Basic curd operations , developers should not implement - create,update,delete,select
+
+Hibernate was the first framework, even today this framework which is used to implement ORM Solutions.
+
+later hibernate become popular, JEE team wanted to standarize the ORM, So the realized  spec called JPA.
+
+After JPA, Hibernate team wrote implementation based on JPA
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+						 JPA And Hibernate
+
+JPA provides standard annotations
+Hibernate implements those annotations.
+
+Hibernate provides all high level curd apis to interact with database in object oriented way.
+
+read  - findAll,findById -  SQL SELECT query
+Create - save  - SQL INSERT
+update - update -SQL UPDATE
+delete - delete -SQL DELETE
+
+How hibernate maps tables with objects?
+
+orders table in database-----is mapped in java------Entity class which represents tables and its fields are represented as columns.
+
+JPA annotations
+@Entity - marks java class as JPA Annotations which maps in database as table.
+@Table  - specifies the table name
+@Id - define primary key
+@GeneratedValue - auto generates primary key value
+@Column - specifies column name
+@Transient - some fields i dont want as table column
+
+@Entity
+@Table(name="products")
+public class Product {
+
+}
+
+CURD operations in Hibernate, before that we need to configure the Hibernate framework
+
+1.persistence.xml -Configure Hibernate Framework
+
+<persistence xmlns="http://java.sun.com/xml/ns/persistence"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xsi:schemaLocation="http://java.sun.com/xml/ns/persistence http://java.sun.com/xml/ns/persistence/persistence_2_0.xsd"
+             version="2.0">
+
+    <persistence-unit name="org.hibernate.tutorial.jpa">   
+        <description>
+            Persistence unit for the Jakarta Persistence tutorial of the Hibernate Getting Started Guide
+        </description>
+
+        <class>org.hibernate.tutorial.em.Event</class>     
+
+        <properties>    
+            <!-- Database connection settings -->
+            <property name="jakarta.persistence.jdbc.url" value="jdbc:h2:mem:db1;DB_CLOSE_DELAY=-1" />
+            <property name="jakarta.persistence.jdbc.user" value="sa" />
+            <property name="jakarta.persistence.jdbc.password" value="" />
+
+            <!-- Automatically export the schema -->
+            <property name="jakarta.persistence.schema-generation.database.action" value="create" />
+
+            <!-- Echo all executed SQL to console -->
+            <property name="hibernate.show_sql" value="true" />
+            <property name="hibernate.format_sql" value="true" />
+            <property name="hibernate.highlight_sql" value="true" />
+       </properties>
+
+    </persistence-unit>
+
+</persistence>
+
+Before starting Spring Data JPA, let's understand the overall Spring Data project, why it exists, its modules, and its internal architecture.
+
+1. What is Spring Data?
+
+Spring Data is a family of Spring projects that simplifies database access and data management.
+Normally, when developing a Java application, we need to write database interaction code.
+
+Spring Data generates the repository implementation at runtime.
+
+Main idea: Less boilerplate code, simpler database operations, and consistent repository abstractions.
+
+2. Spring Data project modules
+
+Spring Data is not just one technology. It supports different data storage systems.
+
+Spring Data
+
+Common repository programming model
+
+Spring Data JPA
+	Relational databases
+
+
+Spring Data MongoDB
+	Document database
+
+
+Spring Data Redis
+	Key-value store
+
+
+Spring Data JDBC
+	Relational databases
+
+
+Spring Data R2DBC
+	Reactive SQL access
+
+
+Spring Data Elasticsearch
+	Search engine
+
+
+For example:
+- PostgreSQL → Spring Data JPA or JDBC
+- MongoDB → Spring Data MongoDB
+- Redis → Spring Data Redis
+- Elasticsearch → Spring Data Elasticsearch
+
+Important repository interfaces
+Spring Data provides a hierarchy of repository interfaces.
+
+
+Repository:
+
+CrudRepository
+	Basic CRUD operations
+
+ListCrudRepository / PagingAndSortingRepository
+	List-returning CRUD / pagination and sorting
+
+JpaRepository
+	JPA-specific repository operations
+
+
+A small version-related detail:
+ in modern Spring Data, PagingAndSortingRepository and ListCrudRepository are separate interfaces extending the common repository abstraction. JpaRepository combines CRUD, paging/sorting and JPA-specific functionality.
+
+Example:
+public interface EmployeeRepository
+        extends JpaRepository<Employee, Long> {
+}
+
+
+This gives us methods such as:
+save()
+findById()
+findAll()
+existsById()
+deleteById()
+count()
+flush()
+saveAndFlush()
+
+
+We don't have to implement these methods ourselves.
+
+5. How does Spring Data create repository implementations?
+This is one of the most important internal concepts.
+
+Suppose we write:
+public interface EmployeeRepository
+        extends JpaRepository<Employee, Long> {
+}
+
+
+You may wonder:
+
+Where is the implementation class?
+
+We haven't written one!
+
+Spring Data handles this internally.
+
+The simplified process:
+1. Spring Boot starts.
+2. Repository scanning identifies EmployeeRepository.
+3. Spring Data creates a repository implementation/proxy.
+4. The proxy delegates operations to the appropriate repository infrastructure.
+5. JPA implementation uses the EntityManager.
+6. Hibernate generates SQL.
+7. JDBC sends SQL to PostgreSQL.
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+						Implementation
+
+1.Spring boot project with rest api
+2.I need database - POSTGRESS- Docker
+3.database configurations inside yml or property files
+4.entity class
+5.repository class
+6.service class - optional
+7.controller
+
+
+1.Entity
+2.Mock data
+3.SQL Scripts
+
+docker-compose.yml:
+  - Runs PostgreSQL 17 (postgres:17-alpine) on port 5432.
+  - Keeps the data in a named volume, so it survives restarts.
+  - Has a health check that reports when the database is ready.
+  - Also includes pgAdmin (a web tool for managing the database). It's optional and only starts if you ask for it.
+
+
+
+
+
+
+
