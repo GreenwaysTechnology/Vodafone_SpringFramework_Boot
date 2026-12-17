@@ -1,5 +1,6 @@
 package com.vodafone.controller;
 
+import com.vodafone.dto.ProductDetailResponse;
 import com.vodafone.entity.Product;
 import com.vodafone.service.ProductService;
 import jakarta.validation.Valid;
@@ -30,6 +31,12 @@ public class ProductController {
     @GetMapping
     public List<Product> getAllProducts() {
         return productService.getAllProducts();
+    }
+
+    // "/details" is a fixed path, so Spring matches it before the "/{id}" pattern below
+    @GetMapping("/details")
+    public List<ProductDetailResponse> getAllProductDetails() {
+        return productService.getAllProductDetails();
     }
 
     @GetMapping("/{id}")

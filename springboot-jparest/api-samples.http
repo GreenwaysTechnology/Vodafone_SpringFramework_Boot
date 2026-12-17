@@ -1,0 +1,163 @@
+### Sample POST / PUT requests for springboot-jparest
+### Open in IntelliJ and click the green arrow next to a request to run it.
+### Ids in PUT/enroll URLs refer to the mock data from data.sql; change them to ids that exist in your database.
+
+@baseUrl = http://localhost:8080/api
+
+############################################################
+### PRODUCTS (one-to-one with ProductDetail)
+############################################################
+
+### Create a product WITHOUT details
+POST {{baseUrl}}/products
+Content-Type: application/json
+
+{
+  "name": "USB-C to Lightning Cable",
+  "price": 19.99
+}
+
+### Create a product WITH details (one-to-one, saved together)
+POST {{baseUrl}}/products
+Content-Type: application/json
+
+{
+  "name": "Vodafone Smart Router 5G",
+  "price": 129.99,
+  "detail": {
+    "description": "Wi-Fi 6 home router with 5G backup",
+    "manufacturer": "Vodafone",
+    "warrantyMonths": 24
+  }
+}
+
+### Update a product and its details
+### (a PUT without "detail" DELETES the product's existing detail)
+PUT {{baseUrl}}/products/1
+Content-Type: application/json
+
+{
+  "name": "iPhone 16",
+  "price": 949.00,
+  "detail": {
+    "description": "A18 chip, 6.1\" Super Retina XDR display, 48MP camera - festive offer",
+    "manufacturer": "Apple",
+    "warrantyMonths": 12
+  }
+}
+
+### Invalid product -> 400 with field errors
+POST {{baseUrl}}/products
+Content-Type: application/json
+
+{
+  "name": "",
+  "price": -5,
+  "detail": {
+    "manufacturer": "",
+    "warrantyMonths": 200
+  }
+}
+
+############################################################
+### CUSTOMERS & ORDERS (one-to-many)
+############################################################
+
+### Create a customer WITHOUT orders
+POST {{baseUrl}}/customers
+Content-Type: application/json
+
+{
+  "name": "Kavya Joshi",
+  "email": "kavya.joshi@example.com"
+}
+
+### Create a customer WITH orders (orderDate defaults to today, status to PENDING)
+POST {{baseUrl}}/customers
+Content-Type: application/json
+
+{
+  "name": "Suresh Kumar",
+  "email": "suresh.kumar@example.com",
+  "orders": [
+    { "totalAmount": 999.00 },
+    { "orderDate": "2026-12-01", "totalAmount": 55.50, "status": "SHIPPED" }
+  ]
+}
+
+### Update a customer's name and email (orders are NOT changed by this PUT)
+PUT {{baseUrl}}/customers/2
+Content-Type: application/json
+
+{
+  "name": "Priya Nair",
+  "email": "priya.nair@example.com"
+}
+
+### Add an order to an existing customer
+### status: PENDING | SHIPPED | DELIVERED | CANCELLED
+POST {{baseUrl}}/customers/2/orders
+Content-Type: application/json
+
+{
+  "orderDate": "2026-12-17",
+  "totalAmount": 249.00,
+  "status": "PENDING"
+}
+
+### Duplicate email -> 409
+POST {{baseUrl}}/customers
+Content-Type: application/json
+
+{
+  "name": "Someone Else",
+  "email": "priya.nair@example.com"
+}
+
+############################################################
+### STUDENTS & COURSES (many-to-many)
+############################################################
+
+### Create a student ("courses" in the body is ignored; use the enroll endpoint)
+POST {{baseUrl}}/students
+Content-Type: application/json
+
+{
+  "name": "Neha Kulkarni",
+  "email": "neha.kulkarni@example.com"
+}
+
+### Update a student's name and email
+PUT {{baseUrl}}/students/1
+Content-Type: application/json
+
+{
+  "name": "Aditi Rao",
+  "email": "aditi.rao@example.com"
+}
+
+### Create a course (code: 2-5 capital letters + 3 digits; credits: 1-10)
+POST {{baseUrl}}/courses
+Content-Type: application/json
+
+{
+  "code": "CLD301",
+  "title": "Cloud Computing with AWS",
+  "credits": 4
+}
+
+### Update a course
+PUT {{baseUrl}}/courses/1
+Content-Type: application/json
+
+{
+  "code": "CS101",
+  "title": "Introduction to Programming with Java",
+  "credits": 4
+}
+
+### Enroll student 5 in course 5 (no request body)
+POST {{baseUrl}}/students/5/courses/5
+
+### Unenroll student 5 from course 5
+DELETE {{baseUrl}}/students/5/courses/5

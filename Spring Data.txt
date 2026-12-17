@@ -230,7 +230,56 @@ docker-compose.yml:
   - Has a health check that reports when the database is ready.
   - Also includes pgAdmin (a web tool for managing the database). It's optional and only starts if you ask for it.
 
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+				          Fetching data from multiple tables
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
 
+Joining tables
+......................
+Relationship annotations
+
+1.@OneToOne
+2.@OneTomany
+3.@ManyToMany
+4.@ManyToOne
+5.@JoinTable,@JoinColumn
+
+I'm modeling Product and ProductDetail as a bidirectional one-to-one, with product_details holding a unique product_id foreign key and deleting with its product.
+
+
+OneToMany
+ GET    │ /api/customers                       │ All 5 customers, each with their orders (newest first)   │
+├────────┼──────────────────────────────────────┼──────────────────────────────────────────────────────────┤
+│ GET    │ /api/customers/{id}                  │ One customer with their orders                           │
+├────────┼──────────────────────────────────────┼──────────────────────────────────────────────────────────┤
+│ POST   │ /api/customers                       │ 201, created a customer and their nested orders together │
+├────────┼──────────────────────────────────────┼──────────────────────────────────────────────────────────┤
+│ PUT    │ /api/customers/{id}                  │ 200, updated name and email only                         │
+├────────┼──────────────────────────────────────┼──────────────────────────────────────────────────────────┤
+│ DELETE │ /api/customers/{id}                  │ 204, deleted the customer and all their orders           │
+├────────┼──────────────────────────────────────┼──────────────────────────────────────────────────────────┤
+│ GET    │ /api/customers/{id}/orders           │ One customer's orders; [] if they have none              │
+├────────┼──────────────────────────────────────┼──────────────────────────────────────────────────────────┤
+│ POST   │ /api/customers/{id}/orders           │ 201, added an order to an existing customer              │
+├────────┼──────────────────────────────────────┼──────────────────────────────────────────────────────────┤
+│ DELETE │ /api/customers/{id}/orders/{orderId} │ 204; 404 if the order belongs to a different customer    │
+├────────┼──────────────────────────────────────┼──────────────────────────────────────────────────────────┤
+│ GET    │ /api/orders                          │ Every order with the customer who placed it
+
+
+
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+						ManyToMany
+
+
+ManyToMany relationship is established through join table.
+
+
+&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+							Data Fetching
+
+Rest api can fetch data from database
+Rest api can fetch data from another rest api/GraphQL api/grpc api
 
 
 
