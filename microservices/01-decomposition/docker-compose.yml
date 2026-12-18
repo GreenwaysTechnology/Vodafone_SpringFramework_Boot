@@ -1,0 +1,41 @@
+# Step 1 - Decomposition: one private database per service.
+name: ems-01-decomposition
+
+services:
+  employee-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: employee_db
+      POSTGRES_USER: employee
+      POSTGRES_PASSWORD: employeepass
+    ports:
+      - "5441:5432"
+    volumes:
+      - ./employee-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - employee-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U employee -d employee_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  department-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: department_db
+      POSTGRES_USER: department
+      POSTGRES_PASSWORD: departmentpass
+    ports:
+      - "5442:5432"
+    volumes:
+      - ./department-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - department-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U department -d department_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  employee-data:
+  department-data:

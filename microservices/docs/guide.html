@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Employee Management System: Microservices Step by Step</title>
+<style>
+@page{size:A4;margin:17mm 16mm 18mm}
+@page{@bottom-left{content:"Employee Management System: microservices step by step";font:8pt "Segoe UI";color:#667}@bottom-right{content:counter(page);font:8pt "Segoe UI";color:#667}}
+body{font:10.5pt/1.5 "Segoe UI",Arial,sans-serif;color:#1d2433;margin:0}
+h1{font-size:25pt;line-height:1.15;margin:0 0 6pt}
+h2{font-size:17pt;margin:0 0 8pt;color:#7a1020}
+h3{font-size:12.5pt;margin:16pt 0 4pt}
+h2,h3{break-after:avoid}
+p{margin:0 0 7pt}ul,ol{margin:0 0 8pt;padding-left:17pt}li{margin:2pt 0}
+.new{break-before:page}
+.sub{font-size:12.5pt;color:#556;margin-bottom:16pt}
+table{border-collapse:collapse;width:100%;margin:6pt 0 11pt;font-size:9.5pt}
+th{text-align:left;border-bottom:1.5pt solid #1d2433;padding:4pt 6pt}
+td{border-bottom:.5pt solid #cdd2dc;padding:4pt 6pt;vertical-align:top}
+tr{break-inside:avoid}tr.now td{background:#fbeef0;font-weight:600}
+code{font:9pt Consolas,monospace;background:#f0f2f6;padding:0 2pt}
+pre{font:8.6pt/1.45 Consolas,monospace;background:#f4f5f8;border:.5pt solid #d5d9e2;padding:7pt 9pt;margin:5pt 0 10pt;white-space:pre-wrap;break-inside:avoid}
+pre code{background:none;padding:0;font:inherit}
+svg{display:block;width:100%;margin:6pt 0 10pt;break-inside:avoid}
+svg text{font-family:"Segoe UI",Arial,sans-serif;fill:#1d2433}
+</style></head><body>
+
+<h1>Employee Management System</h1>
+<p class="sub">Building microservices one pattern at a time with Spring Boot</p>
+
+<p>This guide covers the whole project. Each pattern gets its own folder. A folder starts as a copy of the previous one and adds one pattern, so every step runs by itself and any two neighbouring folders can be compared to see exactly what a pattern changes. This document grows by one chapter per step.</p>
+
+<h3>Roadmap</h3>
+<table>
+<tr><th>Step</th><th>Folder</th><th>Pattern</th><th>What it adds</th></tr>
+<tr><td>1</td><td>01-decomposition</td><td>Decomposition, database per service</td><td>Employee and Department services (built)</td></tr>
+<tr class="now"><td>2</td><td>02-central-config</td><td>Externalized configuration</td><td>Consul holds the settings (built)</td></tr>
+<tr><td>3</td><td>03-service-discovery</td><td>Service registry</td><td>Services register by name, in Consul</td></tr>
+<tr><td>4</td><td>04-api-gateway</td><td>API gateway</td><td>One entry point, JWT checked at the edge</td></tr>
+<tr><td>5</td><td>05-service-calls</td><td>Synchronous communication</td><td>Employee calls Department, load balanced</td></tr>
+<tr><td>6</td><td>06-resilience</td><td>Circuit breaker, retry, timeout</td><td>Fallback when Department is down</td></tr>
+<tr><td>7</td><td>07-events</td><td>Asynchronous messaging</td><td>Kafka and a Notification service</td></tr>
+<tr><td>8</td><td>08-saga-outbox</td><td>Saga, transactional outbox</td><td>Consistency across services</td></tr>
+<tr><td>9</td><td>09-observability</td><td>Metrics, tracing, health</td><td>Actuator, Micrometer, Zipkin, Grafana</td></tr>
+<tr><td>10</td><td>10-deployment</td><td>Service per container</td><td>Docker images, then Kubernetes</td></tr>
+</table>
+<p>Steps 1 and 2 exist today. Steps 3 to 10 follow the roadmap in the course deck, and their folder names are proposals. The deck uses Spring Cloud Config Server for step 2 and Eureka for step 3; this project uses Consul, which can do both jobs.</p>
+
+<h2 class="new">Step 1: Decomposition</h2>
+<p><b>Problem.</b> In a single application, employees and departments share one codebase, one database and one release. A change to either means redeploying both.</p>
+<p><b>Pattern.</b> Decompose by business capability: one service for each thing the business does, and each service owns its own data.</p>
+
+<h3>Before and after</h3>
+<svg viewBox="0 0 700 262" role="img" aria-label="One application with one database becomes two services with one database each">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1d2433"/></marker></defs>
+<g font-size="12" text-anchor="middle">
+<text x="115" y="18" font-weight="600" font-size="13">Before: one application</text>
+<rect x="20" y="36" width="190" height="104" fill="#f4f5f8" stroke="#1d2433"/><text x="115" y="56">Employee application</text>
+<rect x="32" y="72" width="78" height="50" fill="#fff" stroke="#8a93a6"/><text x="71" y="101">Employee</text>
+<rect x="120" y="72" width="78" height="50" fill="#fff" stroke="#8a93a6"/><text x="159" y="101" font-size="11">Department</text>
+<path d="M115 140V186" stroke="#1d2433" marker-end="url(#a)"/>
+<rect x="45" y="188" width="140" height="50" rx="10" fill="#fff" stroke="#1d2433"/><text x="115" y="217">one shared database</text>
+<path d="M226 130H286" stroke="#1d2433" stroke-width="2" marker-end="url(#a)"/><text x="256" y="120" font-size="11">split</text>
+<text x="495" y="18" font-weight="600" font-size="13">After: two services</text>
+<rect x="306" y="60" width="180" height="64" fill="#fbeef0" stroke="#7a1020"/><text x="396" y="88" font-weight="600">employee-service</text><text x="396" y="107">port 8081</text>
+<rect x="508" y="60" width="180" height="64" fill="#fbeef0" stroke="#7a1020"/><text x="598" y="88" font-weight="600">department-service</text><text x="598" y="107">port 8082</text>
+<path d="M396 124V186" stroke="#1d2433" marker-end="url(#a)"/><path d="M598 124V186" stroke="#1d2433" marker-end="url(#a)"/>
+<rect x="326" y="188" width="140" height="50" rx="10" fill="#fff" stroke="#1d2433"/><text x="396" y="209">employee_db</text><text x="396" y="227" font-size="11">port 5441</text>
+<rect x="528" y="188" width="140" height="50" rx="10" fill="#fff" stroke="#1d2433"/><text x="598" y="209">department_db</text><text x="598" y="227" font-size="11">port 5442</text>
+</g></svg>
+
+<h3>How the boundary was chosen</h3>
+<table>
+<tr><th></th><th>employee-service</th><th>department-service</th></tr>
+<tr><td>Business capability</td><td>Manage people: hire, update, leave</td><td>Manage the organisation structure</td></tr>
+<tr><td>Owns the data</td><td>Name, email, designation, salary, joining date</td><td>Department name, location</td></tr>
+<tr><td>Changes when</td><td>HR rules about people change</td><td>The company reorganises</td></tr>
+<tr><td>Knows about the other</td><td>Only a department id</td><td>Nothing</td></tr>
+</table>
+<p>Two services are the minimum that shows the pattern: there is one boundary, and one relationship that crosses it. Payroll and Notification would be good later services, but they would not teach anything more about splitting.</p>
+
+<h3>What happens to the relationship</h3>
+<p>This is the main idea of the step. In one application, an employee's department would be a JPA <code>@ManyToOne</code> backed by a foreign key. Neither can cross a service boundary, so the employee keeps only the department's id.</p>
+<pre><code>// employee-service: Employee.java
+@Column(name = "department_id", nullable = false)
+private Long departmentId;      // a plain id, not @ManyToOne Department</code></pre>
+<p>There is no <code>Department</code> class in employee-service and no employee list in department-service. The database enforces the split too: each service has its own PostgreSQL server and its own login.</p>
+
+<h3>Folder structure</h3>
+<pre>microservices/
+  Microservices-Step-by-Step-Guide.pdf    this document
+  docs/                                   source of this document
+  02-central-config/                      step 2, see the next chapter
+  01-decomposition/
+    docker-compose.yml                    two databases, one per service
+    api.http                              requests to run from the IDE
+    employee-service/
+      pom.xml                             builds on its own, no shared parent
+      db/init.sql                         employees table and sample rows
+      src/main/java/com/vodafone/employee/
+        controller  service  repository  entity  dto  exception
+    department-service/
+      pom.xml
+      db/init.sql                         departments table and sample rows
+      src/main/java/com/vodafone/department/
+        controller  service  repository  entity  dto  exception</pre>
+<p>The two exception packages look alike on purpose. A shared library would remove the repetition, but it would also tie the services' releases together.</p>
+
+<h3>API</h3>
+<table>
+<tr><th>Request</th><th>employee-service (8081)</th><th>department-service (8082)</th></tr>
+<tr><td>List</td><td><code>GET /api/employees</code></td><td><code>GET /api/departments</code></td></tr>
+<tr><td>Filter</td><td><code>GET /api/employees?departmentId=1</code></td><td>None</td></tr>
+<tr><td>Read one</td><td><code>GET /api/employees/{id}</code></td><td><code>GET /api/departments/{id}</code></td></tr>
+<tr><td>Create</td><td><code>POST /api/employees</code></td><td><code>POST /api/departments</code></td></tr>
+<tr><td>Update</td><td><code>PUT /api/employees/{id}</code></td><td><code>PUT /api/departments/{id}</code></td></tr>
+<tr><td>Delete</td><td><code>DELETE /api/employees/{id}</code></td><td><code>DELETE /api/departments/{id}</code></td></tr>
+</table>
+<p>Errors: 400 for invalid input, 404 for an unknown id, 409 for a duplicate email or department name.</p>
+
+<h2 class="new">Run step 1</h2>
+<p>You need Java 17 or later, Maven and Docker. Ports 8081, 8082, 5441 and 5442 must be free. Use three terminals, each starting in <code>01-decomposition</code>.</p>
+<pre># Terminal 1: both databases
+docker compose up -d --wait
+
+# Terminal 2
+cd employee-service
+mvn spring-boot:run
+
+# Terminal 3
+cd department-service
+mvn spring-boot:run</pre>
+<p>To stop, press Ctrl+C in terminals 2 and 3, then run <code>docker compose down</code>. Use <code>docker compose down -v</code> instead to also erase the data and return to the sample rows.</p>
+
+<h3>Try it</h3>
+<p>Open <code>api.http</code> in IntelliJ and run the requests from top to bottom, starting with fresh data. These four show the pattern.</p>
+
+<p><b>1. One question now takes two calls.</b> "Who works in Engineering, and where is it?"</p>
+<pre>GET http://localhost:8082/api/departments/1
+200  {"id":1,"name":"Engineering","location":"Pune"}
+
+GET http://localhost:8081/api/employees?departmentId=1
+200  [ Ravi Kumar, Meera Iyer ]     (shortened)</pre>
+
+<p><b>2. A failure stays in one service.</b> Stop department-service with Ctrl+C, then list employees. They are still served.</p>
+<pre>GET http://localhost:8082/api/departments     connection refused
+GET http://localhost:8081/api/employees       200</pre>
+
+<p><b>3. An unknown department is accepted.</b> Employee-service has no way to check the id yet.</p>
+<pre>POST http://localhost:8081/api/employees
+{ "firstName":"Ghost", "lastName":"Worker",
+  "email":"ghost.worker@example.com", "departmentId":999 }
+
+201  created</pre>
+
+<p><b>4. Deleting a department leaves its employees behind.</b> Department-service cannot see who refers to it.</p>
+<pre>DELETE http://localhost:8082/api/departments/4
+204  deleted; employees with departmentId 4 still exist</pre>
+
+<h3 class="new">What we gained and what it cost</h3>
+<table>
+<tr><th>Gained</th><th>Cost</th><th>Addressed in</th></tr>
+<tr><td>Each service builds, deploys and restarts alone</td><td>Clients must know two addresses</td><td>Step 4, API gateway</td></tr>
+<tr><td>Each service owns its schema</td><td>No foreign key, so a department id may be wrong</td><td>Step 5, service calls</td></tr>
+<tr><td>Small, focused codebases</td><td>No join: combining data takes two calls</td><td>Step 5, service calls</td></tr>
+<tr><td>One service can fail without the other</td><td>Once services call each other, failures can spread</td><td>Step 6, resilience</td></tr>
+<tr><td>Independent transactions</td><td>No single transaction, so deletes leave orphans</td><td>Steps 7 and 8, events and saga</td></tr>
+</table>
+<p>These costs are left visible on purpose. Each one is the reason for a later pattern.</p>
+<p>The services have no login in this step, so run them only on your own machine. The JWT security from the earlier Employee project returns with the gateway in step 4.</p>
+
+<h3>Check your understanding</h3>
+<ol>
+<li>Why is <code>departmentId</code> a <code>Long</code> and not a <code>Department</code>?</li>
+<li>What would break if employee-service read the <code>departments</code> table directly?</li>
+<li>Salary sits in employee-service today. What would justify moving it to a Payroll service?</li>
+<li>If two services always change together, what does that say about the boundary?</li>
+</ol>
+
+<h3>Next: step 2, central configuration</h3>
+<p>Both services carry their own <code>application.yaml</code> with ports and database settings. Step 2 copies this folder to <code>02-central-config</code> and moves those settings to Consul.</p>
+<h2 class="new">Step 2: Central configuration</h2>
+<p><b>Problem.</b> In step 1 each service carries its settings inside its jar. Shared settings are repeated in every service, and changing one means editing, rebuilding and redeploying.</p>
+<p><b>Pattern.</b> Externalized configuration: keep the settings in one central store, and let each service fetch its own at start-up.</p>
+
+<h3>Consul in the Config Server role</h3>
+<p>HashiCorp Consul includes a key/value store, and <b>Spring Cloud Consul Config</b> reads settings from it. Services talk to Consul directly, so there is no separate Spring Cloud Config Server application to write or run.</p>
+<svg viewBox="0 0 700 300" role="img" aria-label="Files are loaded into Consul, and each service reads its settings from Consul, then connects to its own database">
+<g font-size="12" text-anchor="middle">
+<rect x="10" y="40" width="165" height="84" fill="#f4f5f8" stroke="#1d2433"/><text x="92" y="61" font-weight="600">consul-config/</text><text x="92" y="80" font-size="11">application.yaml</text><text x="92" y="96" font-size="11">employee-service.yaml</text><text x="92" y="112" font-size="11">department-service.yaml</text>
+<path d="M175 82H268" stroke="#1d2433" marker-end="url(#a)"/><text x="221" y="74" font-size="11">load.sh</text>
+<rect x="270" y="24" width="400" height="116" fill="#fbeef0" stroke="#7a1020"/><text x="470" y="45" font-weight="600">Consul, port 8500</text>
+<rect x="284" y="58" width="180" height="30" fill="#fff" stroke="#8a93a6"/><text x="374" y="77" font-size="11">config/employee-service/data</text>
+<rect x="476" y="58" width="182" height="30" fill="#fff" stroke="#8a93a6"/><text x="567" y="77" font-size="11">config/department-service/data</text>
+<rect x="284" y="98" width="374" height="30" fill="#fff" stroke="#8a93a6"/><text x="471" y="117" font-size="11">config/application/data (shared by both)</text>
+<path d="M374 182V142" stroke="#1d2433" marker-end="url(#a)"/><path d="M567 182V142" stroke="#1d2433" marker-end="url(#a)"/>
+<text x="470" y="166" font-size="11">read settings</text>
+<rect x="294" y="184" width="160" height="40" fill="#fff" stroke="#1d2433"/><text x="374" y="208">employee-service</text>
+<rect x="487" y="184" width="160" height="40" fill="#fff" stroke="#1d2433"/><text x="567" y="208">department-service</text>
+<path d="M374 224V254" stroke="#1d2433" marker-end="url(#a)"/><path d="M567 224V254" stroke="#1d2433" marker-end="url(#a)"/>
+<rect x="294" y="256" width="160" height="34" rx="10" fill="#fff" stroke="#1d2433"/><text x="374" y="277" font-size="11">employee_db, port 5451</text>
+<rect x="487" y="256" width="160" height="34" rx="10" fill="#fff" stroke="#1d2433"/><text x="567" y="277" font-size="11">department_db, port 5452</text>
+</g></svg>
+
+<h3>Which setting lives where</h3>
+<table>
+<tr><th>Place</th><th>Holds</th><th>Read by</th></tr>
+<tr><td><code>config/application/data</code></td><td>JPA settings, company name, default support email</td><td>Both services</td></tr>
+<tr><td><code>config/employee-service/data</code></td><td>Port, database address and user, its own support email</td><td>employee-service</td></tr>
+<tr><td><code>config/department-service/data</code></td><td>Port, database address and user</td><td>department-service</td></tr>
+<tr><td><code>application.yaml</code> in the jar</td><td>Service name, where Consul is, database password</td><td>That service</td></tr>
+</table>
+<p>The service name decides which keys a service reads. When a setting appears twice, the service's own key wins over the shared key, and Consul wins over the file in the jar.</p>
+<p>Passwords stay out of Consul because its key/value store is not meant for secrets. Here they come from the <code>DB_PASSWORD</code> environment variable, with a default for training. A real system would use a secret store such as Vault.</p>
+
+<h3>What changed from step 1</h3>
+<table>
+<tr><th>File</th><th>Change</th></tr>
+<tr><td><code>pom.xml</code></td><td>Spring Cloud 2026.0.1 and <code>spring-cloud-starter-consul-config</code></td></tr>
+<tr><td><code>application.yaml</code></td><td>Reduced to the lines below</td></tr>
+<tr><td><code>consul-config/</code></td><td>New: the central settings, and <code>load.sh</code> to copy them into Consul</td></tr>
+<tr><td><code>docker-compose.yml</code></td><td>Consul added. Database ports are now 5451 and 5452, so step 1 can stay running</td></tr>
+<tr><td><code>EmsProperties</code>, <code>InfoController</code></td><td>New: <code>GET /api/info</code> shows the settings in use</td></tr>
+</table>
+<p>The employee and department code is the same as in step 1. Only the source of the settings moved.</p>
+<pre># employee-service: application.yaml
+spring:
+  application:
+    name: employee-service
+  config:
+    import: "consul:${CONSUL_HOST:localhost}:${CONSUL_PORT:8500}"
+  cloud:
+    consul:
+      config:
+        format: YAML
+        watch:
+          wait-time: 1
+  datasource:
+    password: ${DB_PASSWORD:employeepass}</pre>
+
+<h2 class="new">Run step 2</h2>
+<p>Ports 8081, 8082, 8500, 5451 and 5452 must be free, so stop the step 1 services first. Its databases may keep running. Use three terminals, each starting in <code>02-central-config</code>.</p>
+<pre># Terminal 1: Consul (loads its settings by itself) and both databases
+docker compose up -d --wait
+
+# Terminal 2
+cd employee-service
+mvn spring-boot:run
+
+# Terminal 3
+cd department-service
+mvn spring-boot:run</pre>
+<p>Open <code>http://localhost:8500</code> and choose Key/Value, then config, to see the settings.</p>
+
+<h3>Try it</h3>
+<p><b>1. Shared and overridden settings.</b> The company name is shared. Employee-service overrides the support email.</p>
+<pre>GET http://localhost:8081/api/info
+{"service":"employee-service","companyName":"Vodafone",
+ "supportEmail":"people-team@example.com"}
+
+GET http://localhost:8082/api/info
+{"service":"department-service","companyName":"Vodafone",
+ "supportEmail":"helpdesk@example.com"}</pre>
+
+<p><b>2. Change a setting without a restart.</b> Edit <code>company-name</code> in <code>consul-config/application.yaml</code>, then load it from terminal 1:</p>
+<pre>docker compose exec consul sh consul-config/load.sh</pre>
+<p>Call <code>/api/info</code> again after a few seconds. Both services show the new name. You can also edit the value in the Consul web page, but the next load overwrites it with the files.</p>
+
+<p><b>3. Stop Consul.</b> Run <code>docker compose stop consul</code>. Running services keep working with the settings they already have, and log warnings. A service started now fails at once, because the import is required. Start Consul again with <code>docker compose up -d --wait</code>. If you edited a file meanwhile, run the load command too: a Consul restart alone may not refresh services that are already running.</p>
+
+<h3>Good to know</h3>
+<ul>
+<li><b>Not everything refreshes live.</b> Values in a <code>@ConfigurationProperties</code> class with setters do. A record keeps its first values. The server port and database address need a restart.</li>
+<li><b>Why <code>wait-time: 1</code>?</b> Spring checks the Consul keys one after another, and by default may wait up to 55 seconds on each. A change to the shared key could then take minutes to arrive.</li>
+<li><b>This Consul is for training.</b> It runs in dev mode: one node, data in memory, no access control. It is only reachable from your own machine.</li>
+</ul>
+
+<h3>What we gained and what it cost</h3>
+<table>
+<tr><th>Gained</th><th>Cost</th></tr>
+<tr><td>Shared settings are written once</td><td>One wrong shared value affects every service</td></tr>
+<tr><td>The same jar runs anywhere; only Consul differs</td><td>One more system to run, needed at every service start</td></tr>
+<tr><td>Some settings change without a restart</td><td>You must know which ones do</td></tr>
+</table>
+
+<h3>Check your understanding</h3>
+<ol>
+<li>Why can't the address of Consul itself be stored in Consul?</li>
+<li>Which file would you edit to change the support email for department-service only?</li>
+<li>Production runs three Consul nodes rather than one. Why?</li>
+</ol>
+
+<h3>Next: step 3, service discovery</h3>
+<p>Addresses such as <code>localhost:8081</code> are still fixed. In step 3 each service registers itself under its name, so others can find it. Consul is also a service registry, so the server we already run can do this.</p>
+</body></html>

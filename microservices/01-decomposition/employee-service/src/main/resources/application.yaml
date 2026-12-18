@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: employee-service
+  datasource:
+    # This service's private database. No other service may connect to it.
+    url: ${DB_URL:jdbc:postgresql://localhost:5441/employee_db}
+    username: ${DB_USERNAME:employee}
+    password: ${DB_PASSWORD:employeepass}
+  jpa:
+    hibernate:
+      ddl-auto: validate      # tables come from db/init.sql
+    open-in-view: false
+
+server:
+  port: 8081

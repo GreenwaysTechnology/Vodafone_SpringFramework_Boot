@@ -1,0 +1,12 @@
+# Consul key: config/application/data
+# Shared by every service.
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate      # tables come from db/init.sql
+    open-in-view: false
+
+ems:
+  company-name: Vodafone
+#  support-email: helpdesk@example.com
+  support-email: helpdesk@vodafone.com

@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: department-service
+  datasource:
+    # This service's private database. No other service may connect to it.
+    url: ${DB_URL:jdbc:postgresql://localhost:5442/department_db}
+    username: ${DB_USERNAME:department}
+    password: ${DB_PASSWORD:departmentpass}
+  jpa:
+    hibernate:
+      ddl-auto: validate      # tables come from db/init.sql
+    open-in-view: false
+
+server:
+  port: 8082

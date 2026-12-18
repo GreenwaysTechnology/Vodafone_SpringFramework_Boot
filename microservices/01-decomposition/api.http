@@ -1,0 +1,55 @@
+### Step 1 - Decomposition. Run top to bottom on fresh data (docker compose down -v, then up).
+@employee = http://localhost:8081/api/employees
+@department = http://localhost:8082/api/departments
+
+### 1. Each service answers for its own capability
+GET {{department}}
+
+###
+GET {{employee}}
+
+### 2. "Who works in Engineering, and where is it?" now takes TWO calls, one per service
+GET {{department}}/1
+
+###
+GET {{employee}}?departmentId=1
+
+### 3. Add a department (id 4), then an employee who belongs to it
+POST {{department}}
+Content-Type: application/json
+
+{ "name": "Sales", "location": "Delhi" }
+
+###
+POST {{employee}}
+Content-Type: application/json
+
+{ "firstName": "Kiran", "lastName": "Das", "email": "kiran.das@example.com",
+  "designation": "Sales Executive", "salary": 60000, "joiningDate": "2026-01-05", "departmentId": 4 }
+
+### 4. Limitation: department 999 does not exist, yet this is accepted (201)
+POST {{employee}}
+Content-Type: application/json
+
+{ "firstName": "Ghost", "lastName": "Worker", "email": "ghost.worker@example.com", "departmentId": 999 }
+
+### 5. Limitation: deleting a department leaves its employees pointing at nothing (204)
+DELETE {{department}}/4
+
+### 6. Fault isolation: stop department-service, then run this again. It still works.
+GET {{employee}}
+
+### 7. Errors: 404, 409 duplicate email, 400 validation
+GET {{employee}}/12345
+
+###
+POST {{employee}}
+Content-Type: application/json
+
+{ "firstName": "Ravi", "lastName": "Kumar", "email": "ravi.kumar@example.com", "departmentId": 1 }
+
+###
+POST {{employee}}
+Content-Type: application/json
+
+{ "firstName": "", "lastName": "Kumar", "email": "not-an-email" }
