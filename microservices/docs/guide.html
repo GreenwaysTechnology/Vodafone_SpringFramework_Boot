@@ -14,7 +14,7 @@ p{margin:0 0 7pt}ul,ol{margin:0 0 8pt;padding-left:17pt}li{margin:2pt 0}
 table{border-collapse:collapse;width:100%;margin:6pt 0 11pt;font-size:9.5pt}
 th{text-align:left;border-bottom:1.5pt solid #1d2433;padding:4pt 6pt}
 td{border-bottom:.5pt solid #cdd2dc;padding:4pt 6pt;vertical-align:top}
-tr{break-inside:avoid}tr.now td{background:#fbeef0;font-weight:600}
+tr,table{break-inside:avoid}tr.now td{background:#fbeef0;font-weight:600}
 code{font:9pt Consolas,monospace;background:#f0f2f6;padding:0 2pt}
 pre{font:8.6pt/1.45 Consolas,monospace;background:#f4f5f8;border:.5pt solid #d5d9e2;padding:7pt 9pt;margin:5pt 0 10pt;white-space:pre-wrap;break-inside:avoid}
 pre code{background:none;padding:0;font:inherit}
@@ -31,8 +31,8 @@ svg text{font-family:"Segoe UI",Arial,sans-serif;fill:#1d2433}
 <table>
 <tr><th>Step</th><th>Folder</th><th>Pattern</th><th>What it adds</th></tr>
 <tr><td>1</td><td>01-decomposition</td><td>Decomposition, database per service</td><td>Employee and Department services (built)</td></tr>
-<tr class="now"><td>2</td><td>02-central-config</td><td>Externalized configuration</td><td>Consul holds the settings (built)</td></tr>
-<tr><td>3</td><td>03-service-discovery</td><td>Service registry</td><td>Services register by name, in Consul</td></tr>
+<tr><td>2</td><td>02-central-config</td><td>Externalized configuration</td><td>Consul holds the settings (built)</td></tr>
+<tr class="now"><td>3</td><td>03-service-discovery</td><td>Service registry</td><td>Services register in Consul by name (built)</td></tr>
 <tr><td>4</td><td>04-api-gateway</td><td>API gateway</td><td>One entry point, JWT checked at the edge</td></tr>
 <tr><td>5</td><td>05-service-calls</td><td>Synchronous communication</td><td>Employee calls Department, load balanced</td></tr>
 <tr><td>6</td><td>06-resilience</td><td>Circuit breaker, retry, timeout</td><td>Fallback when Department is down</td></tr>
@@ -41,7 +41,7 @@ svg text{font-family:"Segoe UI",Arial,sans-serif;fill:#1d2433}
 <tr><td>9</td><td>09-observability</td><td>Metrics, tracing, health</td><td>Actuator, Micrometer, Zipkin, Grafana</td></tr>
 <tr><td>10</td><td>10-deployment</td><td>Service per container</td><td>Docker images, then Kubernetes</td></tr>
 </table>
-<p>Steps 1 and 2 exist today. Steps 3 to 10 follow the roadmap in the course deck, and their folder names are proposals. The deck uses Spring Cloud Config Server for step 2 and Eureka for step 3; this project uses Consul, which can do both jobs.</p>
+<p>Steps 1 to 3 exist today. Steps 4 to 10 follow the roadmap in the course deck, and their folder names are proposals. The deck uses Spring Cloud Config Server for step 2 and Eureka for step 3; this project uses Consul, which can do both jobs.</p>
 
 <h2 class="new">Step 1: Decomposition</h2>
 <p><b>Problem.</b> In a single application, employees and departments share one codebase, one database and one release. A change to either means redeploying both.</p>
@@ -87,7 +87,8 @@ private Long departmentId;      // a plain id, not @ManyToOne Department</code><
 <pre>microservices/
   Microservices-Step-by-Step-Guide.pdf    this document
   docs/                                   source of this document
-  02-central-config/                      step 2, see the next chapter
+  03-service-discovery/                   step 3
+  02-central-config/                      step 2
   01-decomposition/
     docker-compose.yml                    two databases, one per service
     api.http                              requests to run from the IDE
@@ -289,4 +290,107 @@ GET http://localhost:8082/api/info
 
 <h3>Next: step 3, service discovery</h3>
 <p>Addresses such as <code>localhost:8081</code> are still fixed. In step 3 each service registers itself under its name, so others can find it. Consul is also a service registry, so the server we already run can do this.</p>
+<h2 class="new">Step 3: Service discovery</h2>
+<p><b>Problem.</b> A caller needs an address. If <code>localhost:8082</code> is written into the caller, it breaks as soon as the service moves, or a second instance is started.</p>
+<p><b>Pattern.</b> Service registry: each instance registers itself under its service name when it starts and keeps reporting that it is healthy. Anyone who needs the service asks the registry by name.</p>
+
+<h3>Consul is the registry</h3>
+<p>The Consul server from step 2 has a second job now. No new server is needed.</p>
+<svg viewBox="0 0 700 250" role="img" aria-label="Two employee-service instances and one department-service register and send heartbeats to Consul, which lists them by name">
+<g font-size="12" text-anchor="middle">
+<rect x="100" y="14" width="500" height="112" fill="#fbeef0" stroke="#7a1020"/><text x="350" y="35" font-weight="600">Consul, port 8500</text>
+<rect x="116" y="48" width="150" height="64" fill="#fff" stroke="#8a93a6"/><text x="191" y="69" font-weight="600">Settings</text><text x="191" y="90" font-size="11">from step 2</text>
+<rect x="280" y="48" width="304" height="64" fill="#fff" stroke="#8a93a6"/><text x="432" y="66" font-weight="600">Service registry</text><text x="432" y="84" font-size="11">employee-service: localhost:8081, localhost:8083</text><text x="432" y="101" font-size="11">department-service: localhost:8082</text>
+<path d="M130 184V128" stroke="#1d2433" marker-end="url(#a)"/><path d="M350 184V128" stroke="#1d2433" marker-end="url(#a)"/><path d="M570 184V128" stroke="#1d2433" marker-end="url(#a)"/>
+<text x="240" y="160" font-size="11">register, then heartbeat</text><text x="460" y="160" font-size="11">register, then heartbeat</text>
+<rect x="40" y="186" width="180" height="50" fill="#fff" stroke="#1d2433"/><text x="130" y="207">employee-service</text><text x="130" y="225" font-size="11">port 8081</text>
+<rect x="260" y="186" width="180" height="50" fill="#fff" stroke="#1d2433"/><text x="350" y="207">employee-service</text><text x="350" y="225" font-size="11">port 8083, second instance</text>
+<rect x="480" y="186" width="180" height="50" fill="#fff" stroke="#1d2433"/><text x="570" y="207">department-service</text><text x="570" y="225" font-size="11">port 8082</text>
+</g></svg>
+<p><b>The services still do not call each other.</b> This step builds only the infrastructure. Using the registry to make a call belongs to step 5.</p>
+
+<h3>Life of a registration</h3>
+<table>
+<tr><th>Event</th><th>What the registry shows</th></tr>
+<tr><td>Service starts</td><td>A new instance under the service's name, with its address and port. It may show <b>critical</b> for the first 10 seconds, until a heartbeat after start-up</td></tr>
+<tr><td>Service is healthy</td><td><b>passing</b>, renewed by a heartbeat every 10 seconds</td></tr>
+<tr><td>Its database is down</td><td><b>critical</b>, because it no longer sends a healthy heartbeat</td></tr>
+<tr><td>Service crashes</td><td><b>critical</b> once 15 seconds pass without a heartbeat</td></tr>
+<tr><td>Service or database comes back</td><td><b>passing</b> again at the next healthy heartbeat</td></tr>
+<tr><td>Service stops normally</td><td>Removed at once, because the service deregisters itself</td></tr>
+</table>
+
+<h3>What changed from step 2</h3>
+<table>
+<tr><th>File</th><th>Change</th></tr>
+<tr><td><code>pom.xml</code></td><td><code>spring-cloud-starter-consul-discovery</code> to register, <code>spring-boot-starter-actuator</code> to work out health</td></tr>
+<tr><td>Shared settings in <code>consul-config</code></td><td>The discovery settings below, shared by both services</td></tr>
+<tr><td><code>docker-compose.yml</code></td><td>Database ports are now 5461 and 5462</td></tr>
+<tr><td>Java code</td><td>No change: adding the library is enough to register</td></tr>
+</table>
+<pre># consul-config/application.yaml (added part)
+spring:
+  cloud:
+    consul:
+      discovery:
+        hostname: ${SERVICE_HOST:localhost}
+        heartbeat:
+          enabled: true
+          ttl: 15s</pre>
+<p><b>Why heartbeats?</b> By default Consul calls each service to check it. Here Consul runs in a container and the services run on your machine, where <code>localhost</code> means something different to each of them. With heartbeats the service contacts Consul, so that problem disappears.</p>
+<p><b>Why are dead instances not removed automatically?</b> Consul can do that, with <code>health-check-critical-timeout</code>. But a service removed during a long database outage would not return by itself: in Spring Cloud Consul 5.1.1 the option meant for this, <code>reregister-service-on-failure</code>, has no effect. A critical entry is harmless, because callers ask only for passing instances. To remove one by hand:</p>
+<pre>docker compose exec consul consul services deregister -id=employee-service-8083</pre>
+
+<h2 class="new">Run step 3</h2>
+<p>Step 2 uses the same Consul port, so stop it first: press Ctrl+C in its service terminals and run <code>docker compose stop</code> in <code>02-central-config</code>. Ports 8081, 8082, 8083, 8500, 5461 and 5462 must be free. Each terminal starts in <code>03-service-discovery</code>.</p>
+<pre># Terminal 1: Consul and both databases
+docker compose up -d --wait
+
+# Terminal 2
+cd employee-service
+mvn spring-boot:run
+
+# Terminal 3
+cd department-service
+mvn spring-boot:run</pre>
+<p>Open <code>http://localhost:8500</code> and choose Services. Both services are listed there next to <code>consul</code> itself.</p>
+
+<h3>Try it</h3>
+<p><b>1. Ask the registry by name.</b> These requests are also in <code>api.http</code>.</p>
+<pre>GET http://localhost:8500/v1/catalog/services
+{ "consul": [], "department-service": [], "employee-service": [] }
+
+GET http://localhost:8500/v1/health/service/employee-service?passing
+200  one healthy instance, at localhost:8081     (shortened)</pre>
+
+<p><b>2. Start a second instance.</b> In a new terminal:</p>
+<pre>cd employee-service
+mvn spring-boot:run "-Dspring-boot.run.arguments=--server.port=8083"</pre>
+<p>Repeat the second request. The same name now gives two addresses, 8081 and 8083. Stop the new instance with Ctrl+C and its entry disappears.</p>
+
+<p><b>3. Break the database.</b> The service is still running but cannot do its work, so it must not be offered to callers.</p>
+<pre>docker compose stop employee-db      # employee-service turns critical
+docker compose start employee-db     # and passing again</pre>
+
+<p><b>4. Crash a service.</b> End the department-service Java process in Task Manager instead of using Ctrl+C. It cannot deregister, so it stays in the list as critical. The <code>?passing</code> request leaves it out. Start the service again and the same entry turns passing.</p>
+
+<p><b>5. Restart Consul.</b> Run <code>docker compose restart consul</code>. The registrations survive, and heartbeats continue. After <code>docker compose down</code> they are gone, so restart the services too.</p>
+
+<h3>What we gained and what it cost</h3>
+<table>
+<tr><th>Gained</th><th>Cost</th></tr>
+<tr><td>A service is found by name, wherever it runs</td><td>Consul matters even more: settings and addresses both depend on it</td></tr>
+<tr><td>New instances appear without changing any settings</td><td>The list can be out of date for up to 15 seconds after a crash</td></tr>
+<tr><td>Unhealthy instances are marked</td><td>Health must be chosen with care: a slow check can hide a good service</td></tr>
+</table>
+
+<h3>Check your understanding</h3>
+<ol>
+<li>Why does a crashed service stay in the registry for a while, but a stopped one does not?</li>
+<li>Should a service be marked critical when its database is down? When might you decide otherwise?</li>
+<li>Why must a caller still expect failures, even when it asks only for healthy instances?</li>
+</ol>
+
+<h3>Next: step 4, API gateway</h3>
+<p>Clients still need to know two addresses. Step 4 adds one entry point that looks up each service in this registry and forwards requests to it.</p>
 </body></html>
