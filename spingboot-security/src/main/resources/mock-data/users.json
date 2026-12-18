@@ -1,0 +1,14 @@
+[
+  { "username": "hradmin",     "password": "admin@123",   "fullName": "Kavitha Reddy",    "email": "kavitha.reddy@example.com",   "phone": "9845012345", "role": "ADMIN" },
+  { "username": "itadmin",     "password": "admin@123",   "fullName": "Suresh Menon",     "email": "suresh.menon@example.com",    "phone": "9845023456", "role": "ADMIN" },
+  { "username": "ravi",        "password": "password123", "fullName": "Ravi Kumar",       "email": "ravi.kumar@example.com",      "phone": "9876500001", "role": "EMPLOYEE" },
+  { "username": "priya",       "password": "password123", "fullName": "Priya Sharma",     "email": "priya.sharma@example.com",    "phone": "9876500002", "role": "EMPLOYEE" },
+  { "username": "arun",        "password": "password123", "fullName": "Arun Nair",        "email": "arun.nair@example.com",       "phone": "9876500003", "role": "EMPLOYEE" },
+  { "username": "sneha",       "password": "password123", "fullName": "Sneha Patel",      "email": "sneha.patel@example.com",     "phone": "9876500004", "role": "EMPLOYEE" },
+  { "username": "vikram",      "password": "password123", "fullName": "Vikram Singh",     "email": "vikram.singh@example.com",    "phone": "9876500005", "role": "EMPLOYEE" },
+  { "username": "anjali",      "password": "password123", "fullName": "Anjali Gupta",     "email": "anjali.gupta@example.com",    "phone": "9876500006", "role": "EMPLOYEE" },
+  { "username": "karthik",     "password": "password123", "fullName": "Karthik Iyer",     "email": "karthik.iyer@example.com",    "phone": "9876500007", "role": "EMPLOYEE" },
+  { "username": "deepa",       "password": "password123", "fullName": "Deepa Krishnan",   "email": "deepa.krishnan@example.com",  "phone": "9876500008", "role": "EMPLOYEE" },
+  { "username": "rahul",       "password": "password123", "fullName": "Rahul Verma",      "email": "rahul.verma@example.com",     "phone": "9876500009", "role": "EMPLOYEE" },
+  { "username": "fatima",      "password": "password123", "fullName": "Fatima Shaikh",    "email": "fatima.shaikh@example.com",   "phone": "9876500010", "role": "EMPLOYEE" }
+]

@@ -1,0 +1,17 @@
+services:
+  postgres:
+    build: ./docker/postgres
+    image: employee-postgres:latest
+    container_name: employee-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: employeedb
+      POSTGRES_USER: empuser
+      POSTGRES_PASSWORD: emppass
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"   # host 5433 (5432 is used by another project)
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:

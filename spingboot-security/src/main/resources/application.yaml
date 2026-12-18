@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: spingboot-security
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/employeedb}
+    username: ${DB_USERNAME:empuser}
+    password: ${DB_PASSWORD:emppass}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    show-sql: true
+
+server:
+  port: 8080
+
+app:
+  jwt:
+    # Base64-encoded 256-bit (or larger) key for HS256. Override with JWT_SECRET in real environments.
+    secret: ${JWT_SECRET:dm9kYWZvbmUtc3ByaW5nLWJvb3Qtc2VjdXJpdHktand0LXNlY3JldC1rZXktMjAyNg==}
+    expiration-ms: ${JWT_EXPIRATION_MS:3600000}   # 1 hour
+  # Default admin created on first start-up (only if it does not exist yet)
+  admin:
+    username: ${ADMIN_USERNAME:admin}
+    password: ${ADMIN_PASSWORD:admin123}
+  # Load sample users/employees from resources/mock-data/*.json on start-up (skips existing records)
+  mock-data:
+    enabled: ${MOCK_DATA_ENABLED:true}

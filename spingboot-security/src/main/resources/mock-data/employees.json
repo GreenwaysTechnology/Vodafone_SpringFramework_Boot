@@ -1,0 +1,22 @@
+[
+  { "firstName": "Ravi",     "lastName": "Kumar",     "email": "ravi.kumar@example.com",     "department": "Engineering", "designation": "Software Engineer",        "salary": 85000.00,  "joiningDate": "2023-04-10" },
+  { "firstName": "Priya",    "lastName": "Sharma",    "email": "priya.sharma@example.com",   "department": "HR",          "designation": "HR Manager",               "salary": 95000.00,  "joiningDate": "2021-08-02" },
+  { "firstName": "Arun",     "lastName": "Nair",      "email": "arun.nair@example.com",      "department": "Finance",     "designation": "Analyst",                  "salary": 70000.00,  "joiningDate": "2024-01-15" },
+  { "firstName": "Sneha",    "lastName": "Patel",     "email": "sneha.patel@example.com",    "department": "Engineering", "designation": "Senior Software Engineer", "salary": 120000.00, "joiningDate": "2020-11-23" },
+  { "firstName": "Vikram",   "lastName": "Singh",     "email": "vikram.singh@example.com",   "department": "Engineering", "designation": "Tech Lead",                "salary": 150000.00, "joiningDate": "2019-06-03" },
+  { "firstName": "Anjali",   "lastName": "Gupta",     "email": "anjali.gupta@example.com",   "department": "QA",          "designation": "QA Engineer",              "salary": 65000.00,  "joiningDate": "2023-09-18" },
+  { "firstName": "Karthik",  "lastName": "Iyer",      "email": "karthik.iyer@example.com",   "department": "DevOps",      "designation": "DevOps Engineer",          "salary": 98000.00,  "joiningDate": "2022-03-07" },
+  { "firstName": "Deepa",    "lastName": "Krishnan",  "email": "deepa.krishnan@example.com", "department": "Marketing",   "designation": "Marketing Executive",      "salary": 60000.00,  "joiningDate": "2024-05-20" },
+  { "firstName": "Rahul",    "lastName": "Verma",     "email": "rahul.verma@example.com",    "department": "Sales",       "designation": "Sales Manager",            "salary": 110000.00, "joiningDate": "2018-12-10" },
+  { "firstName": "Fatima",   "lastName": "Shaikh",    "email": "fatima.shaikh@example.com",  "department": "Finance",     "designation": "Accountant",               "salary": 72000.00,  "joiningDate": "2022-07-25" },
+  { "firstName": "Kavitha",  "lastName": "Reddy",     "email": "kavitha.reddy@example.com",  "department": "HR",          "designation": "HR Director",              "salary": 175000.00, "joiningDate": "2017-02-14" },
+  { "firstName": "Suresh",   "lastName": "Menon",     "email": "suresh.menon@example.com",   "department": "IT Support",  "designation": "IT Manager",               "salary": 130000.00, "joiningDate": "2018-04-01" },
+  { "firstName": "Meena",    "lastName": "Iyer",      "email": "meena.iyer@example.com",     "department": "QA",          "designation": "QA Lead",                  "salary": 105000.00, "joiningDate": "2020-01-06" },
+  { "firstName": "Amit",     "lastName": "Joshi",     "email": "amit.joshi@example.com",     "department": "Engineering", "designation": "Software Engineer",        "salary": 82000.00,  "joiningDate": "2024-02-12" },
+  { "firstName": "Pooja",    "lastName": "Desai",     "email": "pooja.desai@example.com",    "department": "Engineering", "designation": "Intern",                   "salary": 25000.00,  "joiningDate": "2026-06-01" },
+  { "firstName": "Sanjay",   "lastName": "Rao",       "email": "sanjay.rao@example.com",     "department": "Sales",       "designation": "Sales Executive",          "salary": 55000.00,  "joiningDate": "2025-03-17" },
+  { "firstName": "Lakshmi",  "lastName": "Pillai",    "email": "lakshmi.pillai@example.com", "department": "Customer Care","designation": "Support Specialist",      "salary": 48000.00,  "joiningDate": "2025-08-04" },
+  { "firstName": "Nikhil",   "lastName": "Bansal",    "email": "nikhil.bansal@example.com",  "department": "DevOps",      "designation": "Site Reliability Engineer","salary": 115000.00, "joiningDate": "2021-10-11" },
+  { "firstName": "Divya",    "lastName": "Chatterjee","email": "divya.chatterjee@example.com","department": "Marketing",  "designation": "Marketing Manager",        "salary": 125000.00, "joiningDate": "2019-09-30" },
+  { "firstName": "Manoj",    "lastName": "Kulkarni",  "email": "manoj.kulkarni@example.com", "department": "Customer Care","designation": "Team Lead",               "salary": 78000.00,  "joiningDate": "2022-12-05" }
+]

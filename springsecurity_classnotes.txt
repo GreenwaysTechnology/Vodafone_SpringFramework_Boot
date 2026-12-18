@@ -1,0 +1,12 @@
+create Employee Controller with curd operations, i need spring jwt based authentication and authorization.
+1.register users in side postgres
+2.define two roles - admin and employee
+
+Operations        Admin        Employee
+Login                Yes             Yes
+viewEmployees yes              yes
+AddEmployee    yes              No
+deleteemployee yes              No
+update profile   yes             yes
+3.create docker file for postgress Sql setup
+

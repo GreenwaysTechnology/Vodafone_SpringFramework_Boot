@@ -11,7 +11,7 @@ Database:
 Java and database connectivity 
 JDBC
 
-java and SQL Developement
+java and SQL Development
 
 java is object oriented, where as Sql is different syntax.
 
@@ -27,7 +27,7 @@ Basic curd operations , developers should not implement - create,update,delete,s
 
 Hibernate was the first framework, even today this framework which is used to implement ORM Solutions.
 
-later hibernate become popular, JEE team wanted to standarize the ORM, So the realized  spec called JPA.
+later hibernate become popular, JEE team wanted to standardize the ORM, So the realized  spec called JPA.
 
 After JPA, Hibernate team wrote implementation based on JPA
 &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
@@ -118,22 +118,17 @@ Common repository programming model
 Spring Data JPA
 	Relational databases
 
-
 Spring Data MongoDB
 	Document database
-
 
 Spring Data Redis
 	Key-value store
 
-
 Spring Data JDBC
 	Relational databases
 
-
 Spring Data R2DBC
 	Reactive SQL access
-
 
 Spring Data Elasticsearch
 	Search engine

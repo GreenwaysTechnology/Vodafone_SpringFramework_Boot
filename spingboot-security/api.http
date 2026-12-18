@@ -1,0 +1,315 @@
+###############################################################################
+#  Employee API - JWT auth - full test flow  (IntelliJ IDEA HTTP Client)
+#
+#  Before running:  1) docker compose up -d --build   2) start the Spring Boot app
+#  Then click "Run All Requests in File" (double green arrow at the top) or run
+#  the requests one by one IN ORDER - later requests use tokens/ids saved by
+#  earlier ones (client.global.set). Each request has a test (see "Tests" tab).
+#
+#  "unsubstituted variable" error = you ran a request before the one that saves
+#  its variable. Run "Run All Requests in File", or first run these:
+#     adminToken   <- request 2        empToken     <- request 3
+#     newEmpId     <- request 8        newUser      <- request 14
+#     newUserToken <- request 15
+#  Saved values are kept until IntelliJ restarts, so after one full run you can
+#  run any single request on its own.
+#
+#  The flow is re-runnable: it never deletes mock data and uses unique
+#  usernames/emails ({{$timestamp}}), so you never get 409 conflicts.
+#
+#  Mock logins:  admin/admin123   hradmin/admin@123   sneha/password123 (EMPLOYEE)
+###############################################################################
+@base = http://localhost:8080
+
+
+### 1. No token -> 401 Unauthorized
+GET {{base}}/api/employees
+
+> {%
+    client.test("1. No token is rejected (401)", function () {
+        client.assert(response.status === 401, "Expected 401 but got " + response.status);
+    });
+%}
+
+
+### 2. Login as ADMIN  (saves {{adminToken}})
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "admin123" }
+
+> {%
+    client.test("2. ADMIN login (200)", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.role === "ADMIN", "Role should be ADMIN");
+    });
+    client.global.set("adminToken", response.body.token);
+%}
+
+
+### 3. Login as EMPLOYEE (mock user sneha)  (saves {{empToken}})
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "sneha", "password": "password123" }
+
+> {%
+    client.test("3. EMPLOYEE login (200)", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.role === "EMPLOYEE", "Role should be EMPLOYEE");
+    });
+    client.global.set("empToken", response.body.token);
+%}
+
+
+### 4. Wrong password -> 401
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "sneha", "password": "wrong-password" }
+
+> {%
+    client.test("4. Wrong password is rejected (401)", function () {
+        client.assert(response.status === 401, "Expected 401 but got " + response.status);
+    });
+%}
+
+
+### 5. View all employees as EMPLOYEE -> 200
+GET {{base}}/api/employees
+Authorization: Bearer {{empToken}}
+
+> {%
+    client.test("5. EMPLOYEE can view employees (200)", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.length > 0, "Employee list should not be empty (mock data)");
+    });
+    client.global.set("firstEmpId", response.body[0].id);
+%}
+
+
+### 6. View one employee as EMPLOYEE -> 200
+#    Uses the id saved by request 5; if request 5 was not run, falls back to id 1 (mock employee Ravi Kumar).
+< {%
+    if (!client.global.get("firstEmpId")) {
+        request.variables.set("firstEmpId", "1");
+    }
+%}
+GET {{base}}/api/employees/{{firstEmpId}}
+Authorization: Bearer {{empToken}}
+
+> {%
+    client.test("6. EMPLOYEE can view one employee (200)", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+    });
+%}
+
+
+### 7. Add employee as EMPLOYEE -> 403 Forbidden
+POST {{base}}/api/employees
+Authorization: Bearer {{empToken}}
+Content-Type: application/json
+
+{ "firstName": "Not", "lastName": "Allowed", "email": "not.allowed.{{$timestamp}}@example.com" }
+
+> {%
+    client.test("7. EMPLOYEE cannot add employee (403)", function () {
+        client.assert(response.status === 403, "Expected 403 but got " + response.status);
+    });
+%}
+
+
+### 8. Add employee as ADMIN -> 201  (saves {{newEmpId}})
+POST {{base}}/api/employees
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "firstName": "Rohan",
+  "lastName": "Mehta",
+  "email": "rohan.mehta.{{$timestamp}}@example.com",
+  "department": "Engineering",
+  "designation": "Software Engineer",
+  "salary": 80000,
+  "joiningDate": "2026-12-01"
+}
+
+> {%
+    client.test("8. ADMIN can add employee (201)", function () {
+        client.assert(response.status === 201, "Expected 201 but got " + response.status);
+    });
+    client.global.set("newEmpId", response.body.id);
+    client.global.set("newEmpEmail", response.body.email);
+%}
+
+
+### 9. Update that employee as ADMIN -> 200
+PUT {{base}}/api/employees/{{newEmpId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "firstName": "Rohan",
+  "lastName": "Mehta",
+  "email": "{{newEmpEmail}}",
+  "department": "Engineering",
+  "designation": "Senior Software Engineer",
+  "salary": 95000,
+  "joiningDate": "2026-12-01"
+}
+
+> {%
+    client.test("9. ADMIN can update employee (200)", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.designation === "Senior Software Engineer", "Designation not updated");
+    });
+%}
+
+
+### 10. Update employee as EMPLOYEE -> 403
+PUT {{base}}/api/employees/{{newEmpId}}
+Authorization: Bearer {{empToken}}
+Content-Type: application/json
+
+{ "firstName": "Hacked", "lastName": "Name", "email": "{{newEmpEmail}}" }
+
+> {%
+    client.test("10. EMPLOYEE cannot update employee (403)", function () {
+        client.assert(response.status === 403, "Expected 403 but got " + response.status);
+    });
+%}
+
+
+### 11. Delete employee as EMPLOYEE -> 403
+DELETE {{base}}/api/employees/{{newEmpId}}
+Authorization: Bearer {{empToken}}
+
+> {%
+    client.test("11. EMPLOYEE cannot delete employee (403)", function () {
+        client.assert(response.status === 403, "Expected 403 but got " + response.status);
+    });
+%}
+
+
+### 12. Delete employee as ADMIN -> 204  (deletes only the one created in step 8)
+DELETE {{base}}/api/employees/{{newEmpId}}
+Authorization: Bearer {{adminToken}}
+
+> {%
+    client.test("12. ADMIN can delete employee (204)", function () {
+        client.assert(response.status === 204, "Expected 204 but got " + response.status);
+    });
+%}
+
+
+### 13. Get the deleted employee -> 404
+GET {{base}}/api/employees/{{newEmpId}}
+Authorization: Bearer {{adminToken}}
+
+> {%
+    client.test("13. Deleted employee is gone (404)", function () {
+        client.assert(response.status === 404, "Expected 404 but got " + response.status);
+    });
+%}
+
+
+### 14. Register a new user (public, becomes EMPLOYEE) -> 201  (saves {{newUser}})
+POST {{base}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "user{{$timestamp}}",
+  "password": "user1234",
+  "fullName": "New Trainee",
+  "email": "trainee.{{$timestamp}}@example.com"
+}
+
+> {%
+    client.test("14. Register new user (201, role EMPLOYEE)", function () {
+        client.assert(response.status === 201, "Expected 201 but got " + response.status);
+        client.assert(response.body.role === "EMPLOYEE", "New users must be EMPLOYEE");
+    });
+    client.global.set("newUser", response.body.username);
+%}
+
+
+### 15. Login as the new user -> 200  (saves {{newUserToken}})
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "{{newUser}}", "password": "user1234" }
+
+> {%
+    client.test("15. New user can log in (200)", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+    });
+    client.global.set("newUserToken", response.body.token);
+%}
+
+
+### 16. View my profile (new user) -> 200
+GET {{base}}/api/profile
+Authorization: Bearer {{newUserToken}}
+
+> {%
+    client.test("16. View own profile (200)", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+    });
+%}
+
+
+### 17. Update my profile (EMPLOYEE) -> 200
+PUT {{base}}/api/profile
+Authorization: Bearer {{newUserToken}}
+Content-Type: application/json
+
+{ "fullName": "New Trainee (updated)", "phone": "9000012345" }
+
+> {%
+    client.test("17. EMPLOYEE can update own profile (200)", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.phone === "9000012345", "Phone not updated");
+    });
+%}
+
+
+### 18. Update my profile (ADMIN) -> 200
+PUT {{base}}/api/profile
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "fullName": "System Administrator", "phone": "9000000001" }
+
+> {%
+    client.test("18. ADMIN can update own profile (200)", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+    });
+%}
+
+
+### 19. Anonymous user tries to register as ADMIN -> 403
+POST {{base}}/api/auth/register
+Content-Type: application/json
+
+{ "username": "hacker{{$timestamp}}", "password": "hacker123", "role": "ADMIN" }
+
+> {%
+    client.test("19. Anonymous cannot create ADMIN (403)", function () {
+        client.assert(response.status === 403, "Expected 403 but got " + response.status);
+    });
+%}
+
+
+### 20. ADMIN registers another ADMIN -> 201
+POST {{base}}/api/auth/register
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "username": "admin{{$timestamp}}", "password": "admin1234", "fullName": "Second Admin", "role": "ADMIN" }
+
+> {%
+    client.test("20. ADMIN can create ADMIN (201)", function () {
+        client.assert(response.status === 201, "Expected 201 but got " + response.status);
+        client.assert(response.body.role === "ADMIN", "Role should be ADMIN");
+    });
+%}
