@@ -1,0 +1,28 @@
+# Consul key: config/api-gateway/data
+# Read only by api-gateway. Wins over the shared settings.
+server:
+  port: 8090
+
+spring:
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            # lb:// means: look this name up in the registry and pick a healthy instance.
+            - id: auth
+              uri: lb://auth-service
+              predicates:
+                - Path=/api/auth/**
+            - id: employees
+              uri: lb://employee-service
+              predicates:
+                - Path=/api/employees/**
+            - id: departments
+              uri: lb://department-service
+              predicates:
+                - Path=/api/departments/**
+            - id: notifications
+              uri: lb://notification-service
+              predicates:
+                - Path=/api/notifications/**

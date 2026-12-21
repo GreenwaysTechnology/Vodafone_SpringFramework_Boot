@@ -1,0 +1,22 @@
+# Prometheus asks every service for its numbers. It finds the services in Consul, like the gateway does,
+# so a new instance is picked up without a change here.
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: services
+    metrics_path: /actuator/prometheus
+    consul_sd_configs:
+      - server: consul:8500
+        refresh_interval: 5s
+    relabel_configs:
+      - source_labels: [__meta_consul_service]          # Consul lists itself too
+        regex: consul
+        action: drop
+      - source_labels: [__meta_consul_service_address, __meta_consul_service_port]    # the pod's IP and port
+        separator: ":"
+        target_label: __address__
+      - source_labels: [__meta_consul_service]
+        target_label: service
+      - source_labels: [__meta_consul_service_id]       # the pod's name
+        target_label: instance

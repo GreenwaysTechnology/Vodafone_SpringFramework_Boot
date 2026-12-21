@@ -1,0 +1,20 @@
+# Step 10 - Deployment: this file only builds the images, all five with one command: docker compose build
+# Running them is the job of Kubernetes, see kustomization.yaml.
+name: ems-10-deployment
+
+services:
+  api-gateway:
+    build: ./api-gateway
+    image: ems/api-gateway:1.0
+  auth-service:
+    build: ./auth-service
+    image: ems/auth-service:1.0
+  employee-service:
+    build: ./employee-service
+    image: ems/employee-service:1.0
+  department-service:
+    build: ./department-service
+    image: ems/department-service:1.0
+  notification-service:
+    build: ./notification-service
+    image: ems/notification-service:1.0

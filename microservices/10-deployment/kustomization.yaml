@@ -1,0 +1,54 @@
+# The list of everything that runs. Start or update it all: kubectl apply -k .
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ems
+
+resources:
+  - k8s/namespace.yaml
+  - k8s/secrets.yaml
+  - k8s/databases.yaml
+  - k8s/kafka.yaml
+  - k8s/consul.yaml
+  - k8s/monitoring.yaml
+  - k8s/api-gateway.yaml
+  - k8s/auth-service.yaml
+  - k8s/employee-service.yaml
+  - k8s/department-service.yaml
+  - k8s/notification-service.yaml
+
+# Turns our files into ConfigMaps, which the pods see as files again.
+configMapGenerator:
+  - name: consul-config
+    files:
+      - consul-config/load.sh
+      - consul-config/application.yaml
+      - consul-config/api-gateway.yaml
+      - consul-config/auth-service.yaml
+      - consul-config/employee-service.yaml
+      - consul-config/department-service.yaml
+      - consul-config/notification-service.yaml
+  - name: employee-db-init
+    files:
+      - employee-service/db/init.sql
+  - name: department-db-init
+    files:
+      - department-service/db/init.sql
+  - name: auth-db-init
+    files:
+      - auth-service/db/init.sql
+  - name: notification-db-init
+    files:
+      - notification-service/db/init.sql
+  - name: prometheus-config
+    files:
+      - prometheus.yml
+  - name: grafana-datasources
+    files:
+      - grafana/datasources/datasources.yml
+  - name: grafana-dashboards
+    files:
+      - grafana/dashboards/dashboards.yml
+      - grafana/dashboards/ems.json
+
+generatorOptions:
+  disableNameSuffixHash: true     # a changed file reaches the running pods, without restarting them

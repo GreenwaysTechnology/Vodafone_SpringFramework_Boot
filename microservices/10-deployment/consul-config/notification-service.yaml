@@ -1,0 +1,9 @@
+# Consul key: config/notification-service/data
+# Read only by notification-service. Wins over the shared settings.
+server:
+  port: 8085
+
+spring:
+  datasource:
+    url: jdbc:postgresql://notification-db:5432/notification_db
+    username: notification

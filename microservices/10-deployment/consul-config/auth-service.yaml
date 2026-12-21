@@ -1,0 +1,13 @@
+# Consul key: config/auth-service/data
+# Read only by auth-service. Wins over the shared settings.
+server:
+  port: 8084
+
+spring:
+  datasource:
+    url: jdbc:postgresql://auth-db:5432/auth_db
+    username: auth
+
+ems:
+  jwt:
+    lifetime: 1h

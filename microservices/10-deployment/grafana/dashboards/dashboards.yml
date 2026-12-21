@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: ems
+    type: file
+    allowUiUpdates: true        # changes made in the browser last until the container is recreated
+    options:
+      path: /etc/grafana/provisioning/dashboards

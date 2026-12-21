@@ -1,0 +1,25 @@
+# Prometheus asks every service for its numbers. It finds the services in Consul, like the gateway does,
+# so a new instance is picked up without a change here.
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: services
+    metrics_path: /actuator/prometheus
+    consul_sd_configs:
+      - server: consul:8500
+        refresh_interval: 5s
+    relabel_configs:
+      - source_labels: [__meta_consul_service]          # Consul lists itself too
+        regex: consul
+        action: drop
+      # The services are registered as "localhost". Inside a container that is the container itself.
+      - source_labels: [__meta_consul_service_port]
+        regex: (.+)
+        target_label: __address__
+        replacement: host.docker.internal:$1
+      - source_labels: [__meta_consul_service]
+        target_label: service
+      - source_labels: [__meta_consul_service, __meta_consul_service_port]
+        separator: ":"
+        target_label: instance

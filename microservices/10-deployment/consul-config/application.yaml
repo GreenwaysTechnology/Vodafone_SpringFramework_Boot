@@ -1,0 +1,73 @@
+# Consul key: config/application/data
+# Shared by every service.
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate      # tables come from db/init.sql
+    open-in-view: false
+  kafka:
+    bootstrap-servers: kafka:9092
+    listener:
+      observation-enabled: true                # a listener continues the trace that comes with the event
+    consumer:
+      group-id: ${spring.application.name}     # instances of one service share the work
+      auto-offset-reset: earliest              # a new service also reads the events already there
+    producer:
+      properties:                              # give up after seconds, not minutes, when Kafka is down
+        max.block.ms: 3000
+        request.timeout.ms: 3000
+        delivery.timeout.ms: 5000
+  cloud:
+    circuitbreaker:
+      resilience4j:
+        disable-time-limiter: true             # the read timeout of each service already limits a call
+        disable-thread-pool: true              # so run it on the thread of the request, not on another one
+    loadbalancer:
+      cache:
+        ttl: 5s                                # reuse a list of addresses this long; the default is 35s
+    consul:
+      discovery:
+        hostname: ${SERVICE_HOST:localhost}    # address other services are given for this one: the pod's IP
+        instance-id: ${HOSTNAME}               # the pod's name. The default, name and port, is the same in all pods
+        health-check-critical-timeout: 1m      # a pod that crashed never comes back under its old name: forget it
+        query-passing: true                    # callers get healthy instances only; the default is false
+        heartbeat:
+          enabled: true                        # the service reports its own health to Consul
+          ttl: 15s                             # no heartbeat for this long: marked critical
+
+# One circuit breaker per called service, all with these settings.
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 10                # look at the last 10 calls
+        minimum-number-of-calls: 5             # but decide nothing before 5
+        failure-rate-threshold: 50             # half of them failed: open, stop calling
+        wait-duration-in-open-state: 10s       # after this, let a few test calls through (half-open)
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,circuitbreakers,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true             # needed to work out "95% of requests are faster than..."
+  tracing:
+    sampling:
+      probability: 1.0                         # trace every request; the default is one in ten
+    export:
+      zipkin:
+        endpoint: http://zipkin:9411/api/v2/spans
+  observations:
+    enable:
+      tasks.scheduled: false                   # the relay runs every second: not worth a trace
+      spring.security: false                   # leaves out the security filters inside the gateway
+
+ems:
+  company-name: Vodafone
+#  support-email: helpdesk@example.com
+  support-email: helpdesk@vodafone.com

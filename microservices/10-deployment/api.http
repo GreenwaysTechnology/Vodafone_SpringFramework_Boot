@@ -1,0 +1,48 @@
+### Step 10 - Deployment. The system now runs in Kubernetes, but the address of the gateway is the same.
+@gateway = http://localhost:8090
+
+### 1. Log in as ADMIN. The token is kept for the requests below.
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "admin123" }
+
+> {% client.global.set("admin", response.body.token); %}
+
+### Log in as EMPLOYEE
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "ravi", "password": "ravi1234" }
+
+> {% client.global.set("employee", response.body.token); %}
+
+### 2. One request, three services. Find it in Zipkin: press "Run query".
+GET {{gateway}}/api/employees/1/details
+Authorization: Bearer {{employee}}
+
+### 3. A saga: the trace continues through the outbox and Kafka
+POST {{gateway}}/api/departments
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "name": "Legal", "location": "Delhi" }
+
+###
+DELETE {{gateway}}/api/departments/4
+Authorization: Bearer {{admin}}
+
+### 4. An event: the trace ends in notification-service
+POST {{gateway}}/api/employees
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "firstName": "Kiran", "lastName": "Das", "email": "kiran.das@example.com",
+  "designation": "Accountant", "salary": 60000, "joiningDate": "2026-01-05", "departmentId": 3 }
+
+### 5. Only the gateway can be reached. This request must fail: "connection refused".
+GET http://localhost:8081/api/employees
+
+### 6. Send this again and again while you run the experiments of the guide
+GET {{gateway}}/api/departments
+Authorization: Bearer {{employee}}

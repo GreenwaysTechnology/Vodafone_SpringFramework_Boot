@@ -1,0 +1,14 @@
+# Only what is needed to find Consul, plus the secret. Everything else is in ../consul-config.
+spring:
+  application:
+    name: department-service        # names its Consul keys and its entry in the service registry
+  config:
+    import: "consul:${CONSUL_HOST:localhost}:${CONSUL_PORT:8500}"   # required: no Consul, no start
+  cloud:
+    consul:
+      config:
+        format: YAML             # each key holds a whole YAML document
+        watch:
+          wait-time: 1           # seconds per key; the default of 55 delays live changes by minutes
+  datasource:
+    password: ${DB_PASSWORD:departmentpass}   # secrets do not belong in the plain key/value store

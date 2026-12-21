@@ -1,0 +1,73 @@
+# No Kubernetes "Service" here: the other services find this one in Consul, and nobody outside should.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+spec:
+  replicas: 1
+  minReadySeconds: 10                  # time to appear in everyone's list before an old pod goes
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0                # an update starts the new pod first, then stops the old one
+  selector:
+    matchLabels:
+      app: auth-service
+  template:
+    metadata:
+      labels:
+        app: auth-service
+    spec:
+      enableServiceLinks: false        # otherwise Kubernetes sets CONSUL_PORT to something we cannot use
+      initContainers:
+        - name: wait-for-consul        # without its settings the service cannot start
+          image: hashicorp/consul:2.1.1
+          command: ["sh", "-c", "until wget -qO- http://consul:8500/v1/kv/config/application/data; do sleep 2; done"]
+      containers:
+        - name: auth-service
+          image: ems/auth-service:1.0
+          env:
+            - name: CONSUL_HOST
+              value: consul
+            - name: SERVICE_HOST       # the address registered in Consul
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ems-secrets
+                  key: auth-db-password
+            - name: JWT_SECRET         # the same in api-gateway and auth-service
+              valueFrom:
+                secretKeyRef:
+                  name: ems-secrets
+                  key: jwt-secret
+          ports:
+            - containerPort: 8084
+          startupProbe:                # up to 5 minutes to start, on a busy computer
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8084
+            periodSeconds: 3
+            timeoutSeconds: 3
+            failureThreshold: 100
+          livenessProbe:               # no answer three times: Kubernetes restarts the container
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8084
+            timeoutSeconds: 5
+          readinessProbe:              # an update goes on only when the new pod is ready
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8084
+            timeoutSeconds: 5
+          lifecycle:
+            preStop:                   # sign off in Consul, then wait until nobody uses the old address
+              exec:
+                command: ["sh", "-c", "curl -s -X PUT \"http://$CONSUL_HOST:8500/v1/agent/service/maintenance/$HOSTNAME?enable=true\"; sleep 10"]
+          resources:
+            requests:
+              memory: 384Mi
+              cpu: 100m
+            limits:
+              memory: 640Mi

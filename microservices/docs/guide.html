@@ -20,12 +20,13 @@ pre{font:8.6pt/1.45 Consolas,monospace;background:#f4f5f8;border:.5pt solid #d5d
 pre code{background:none;padding:0;font:inherit}
 svg{display:block;width:100%;margin:6pt 0 10pt;break-inside:avoid}
 svg text{font-family:"Segoe UI",Arial,sans-serif;fill:#1d2433}
+img{display:block;width:100%;margin:6pt 0 3pt;border:.5pt solid #d5d9e2;break-inside:avoid}.cap{font-size:9pt;color:#556}
 </style></head><body>
 
 <h1>Employee Management System</h1>
 <p class="sub">Building microservices one pattern at a time with Spring Boot</p>
 
-<p>This guide covers the whole project. Each pattern gets its own folder. A folder starts as a copy of the previous one and adds one pattern, so every step runs by itself and any two neighbouring folders can be compared to see exactly what a pattern changes. This document grows by one chapter per step.</p>
+<p>This guide covers the whole project. Each pattern gets its own folder. A folder starts as a copy of the previous one and adds one pattern, so every step runs by itself and any two neighbouring folders can be compared to see exactly what a pattern changes. There is one chapter per step.</p>
 
 <h3>Roadmap</h3>
 <table>
@@ -37,11 +38,11 @@ svg text{font-family:"Segoe UI",Arial,sans-serif;fill:#1d2433}
 <tr><td>5</td><td>05-service-calls</td><td>Synchronous communication</td><td>Services call each other by name with RestClient (built)</td></tr>
 <tr><td>6</td><td>06-resilience</td><td>Circuit breaker, retry, timeout</td><td>Fallback when a called service is down (built)</td></tr>
 <tr><td>7</td><td>07-events</td><td>Asynchronous messaging</td><td>Kafka and a Notification service (built)</td></tr>
-<tr class="now"><td>8</td><td>08-saga-outbox</td><td>Saga, transactional outbox</td><td>Consistency across services (built)</td></tr>
-<tr><td>9</td><td>09-observability</td><td>Metrics, tracing, health</td><td>Actuator, Micrometer, Zipkin, Grafana</td></tr>
-<tr><td>10</td><td>10-deployment</td><td>Service per container</td><td>Docker images, then Kubernetes</td></tr>
+<tr><td>8</td><td>08-saga-outbox</td><td>Saga, transactional outbox</td><td>Consistency across services (built)</td></tr>
+<tr><td>9</td><td>09-observability</td><td>Metrics, tracing, health</td><td>Prometheus, Grafana and Zipkin (built)</td></tr>
+<tr class="now"><td>10</td><td>10-deployment</td><td>Service per container</td><td>Docker images in Kubernetes, with Minikube (built)</td></tr>
 </table>
-<p>Steps 1 to 8 exist today. Steps 9 and 10 follow the roadmap in the course deck, and their folder names are proposals. The deck uses Spring Cloud Config Server for step 2 and Eureka for step 3; this project uses Consul, which can do both jobs.</p>
+<p>All ten steps are built. They follow the roadmap in the course deck. The deck uses Spring Cloud Config Server for step 2 and Eureka for step 3; this project uses Consul, which can do both jobs.</p>
 
 <h2 class="new">Step 1: Decomposition</h2>
 <p><b>Problem.</b> In a single application, employees and departments share one codebase, one database and one release. A change to either means redeploying both.</p>
@@ -87,6 +88,8 @@ private Long departmentId;      // a plain id, not @ManyToOne Department</code><
 <pre>microservices/
   Microservices-Step-by-Step-Guide.pdf    this document
   docs/                                   source of this document
+  10-deployment/                          step 10
+  09-observability/                       step 9
   08-saga-outbox/                         step 8
   07-events/                              step 7
   06-resilience/                          step 6
@@ -1097,4 +1100,279 @@ POST /api/employees          201, at once, not after 3 seconds</pre>
 
 <h3>Next: step 9, observability</h3>
 <p>One click now runs through several services and topics. When something is slow or stuck, where do you look? Step 9 adds metrics, and traces that follow one request through the whole system.</p>
+<h2 class="new">Step 9: Observability</h2>
+<p><b>Problem.</b> One request now passes through several services, two databases and Kafka. When a user says "it is slow", or "my message never came", where do you look? Reading the logs of five services side by side does not work.</p>
+<p><b>Pattern.</b> Observability: the system reports about itself. Three kinds of report answer three questions.</p>
+<table>
+<tr><th>Report</th><th>Question</th><th>Example</th><th>Tool here</th></tr>
+<tr><td>Metrics</td><td>Is something wrong?</td><td>Errors per second, response time, events waiting</td><td>Prometheus collects, Grafana draws</td></tr>
+<tr><td>Traces</td><td>Where is it wrong?</td><td>One request with every service it touched</td><td>Zipkin</td></tr>
+<tr><td>Logs</td><td>What exactly happened?</td><td>The message of an exception</td><td>The service terminals, now with a trace id</td></tr>
+</table>
+
+<h3>Who asks whom</h3>
+<svg viewBox="0 0 700 176" role="img" aria-label="Prometheus asks Consul for services and pulls metrics from them, Grafana reads Prometheus. Services push traces to Zipkin.">
+<g font-size="12" text-anchor="middle">
+<rect x="6" y="60" width="170" height="60" fill="#fbeef0" stroke="#7a1020"/><text x="91" y="86" font-weight="600">The five services</text><text x="91" y="104" font-size="11">Micrometer inside</text>
+<rect x="300" y="8" width="150" height="54" fill="#f4f5f8" stroke="#1d2433"/><text x="375" y="32" font-weight="600">Prometheus</text><text x="375" y="49" font-size="11">stores numbers</text>
+<rect x="544" y="8" width="150" height="54" fill="#f4f5f8" stroke="#1d2433"/><text x="619" y="32" font-weight="600">Grafana</text><text x="619" y="49" font-size="11">charts, port 3000</text>
+<rect x="300" y="114" width="150" height="54" fill="#f4f5f8" stroke="#1d2433"/><text x="375" y="138" font-weight="600">Zipkin</text><text x="375" y="155" font-size="11">traces, port 9411</text>
+<rect x="544" y="100" width="150" height="40" fill="#fff" stroke="#1d2433"/><text x="619" y="125">Consul</text>
+<path d="M300 35H91V58" fill="none" stroke="#7a1020" stroke-width="2" marker-end="url(#a)"/><text x="196" y="27" font-size="11">asks every 5 seconds</text>
+<path d="M176 100H236V141H298" fill="none" stroke="#7a1020" stroke-width="2" marker-end="url(#a)"/><text x="230" y="158" font-size="11">send traces</text>
+<path d="M544 35H452" stroke="#1d2433" marker-end="url(#a)"/><text x="498" y="27" font-size="11">reads</text>
+<path d="M420 62V84H619V98" fill="none" stroke="#1d2433" marker-end="url(#a)"/><text x="520" y="78" font-size="11">where are the services?</text>
+</g></svg>
+<p>Prometheus finds the services in Consul, as the gateway does. A second instance appears in the charts without any change.</p>
+
+<h3>Metrics</h3>
+<p>Two dependencies and a few settings are enough for the technical numbers: requests, errors, response times, memory, circuit breakers, Kafka listeners. Numbers about the business need one line each:</p>
+<pre>// DepartmentService.java: how did our sagas end?
+metrics.counter("department.deletions", "result", "refused").increment();
+
+// OutboxMetrics.java: events that have not reached Kafka
+Gauge.builder("outbox.waiting", repository, OutboxRepository::countBySentAtIsNull).register(registry);</pre>
+<p>A counter only goes up. A gauge goes up and down. In step 7 an event could get lost without anyone noticing. Now <code>outbox_waiting</code> shows that Kafka has a problem, before a user does.</p>
+
+<h3>Traces</h3>
+<p>The gateway gives every request a trace id. Each service passes it on in the header <code>traceparent</code>, and reports to Zipkin how long its part took. Spring does this for incoming requests and for <code>RestClient</code>. No code is needed.</p>
+<p>The outbox is the exception. The relay sends an event later, on another thread, when the request is long finished, and the trace would end there. So the trace id is stored with the event:</p>
+<pre>// Outbox.java: remember the trace
+repository.save(new OutboxEvent(topic, key.toString(), json.writeValueAsString(event), traceParent()));
+
+// OutboxRelay.java: pass it on, as a header of the Kafka message
+record.headers().add("traceparent", event.getTraceParent().getBytes(StandardCharsets.UTF_8));</pre>
+<p>This makes the whole saga of step 8 visible as one trace, from the click to the last database change:</p>
+<img src="zipkin.png" alt="Zipkin: a delete request through api-gateway and department-service, then employee-service and department-service again through Kafka">
+<p class="cap">Deleting a department. The client had its answer after 65 ms. The gaps are the relays, which run once a second.</p>
+
+<h3>What changed from step 8</h3>
+<table>
+<tr><th>File</th><th>Change</th></tr>
+<tr><td><code>pom.xml</code> of all five</td><td><code>micrometer-registry-prometheus</code> and <code>spring-boot-starter-zipkin</code></td></tr>
+<tr><td><code>ObservabilityConfig</code> in all five</td><td>New: leaves the calls of Prometheus itself out of the reports</td></tr>
+<tr><td><code>outbox/</code> in both services</td><td>The trace is stored and passed on. New: <code>OutboxMetrics</code></td></tr>
+<tr><td>department-service</td><td>Counts how deletions end</td></tr>
+<tr><td>api-gateway</td><td><code>SecurityConfig</code> lets Prometheus read <code>/actuator/prometheus</code> without a token</td></tr>
+<tr><td><code>consul-config/application.yaml</code></td><td>Metrics and tracing switched on, for all services in one place</td></tr>
+<tr><td><code>prometheus.yml</code>, <code>grafana/</code></td><td>New: where to find the services, and a finished dashboard</td></tr>
+<tr><td><code>docker-compose.yml</code></td><td>Prometheus, Grafana and Zipkin. Database ports are now 5521 to 5524</td></tr>
+</table>
+
+<h2 class="new">Run step 9</h2>
+<p>Stop step 8 first: press Ctrl+C in its service terminals and run <code>docker compose stop</code> in <code>08-saga-outbox</code>. Ports 3000, 8081 to 8086, 8090, 8500, 9090, 9092, 9411 and 5521 to 5524 must be free. Each terminal starts in <code>09-observability</code>.</p>
+<pre># Terminal 1: everything from step 8, plus Prometheus, Grafana and Zipkin
+docker compose up -d --wait
+
+# Terminals 2 to 6: one service in each
+cd auth-service           then   mvn spring-boot:run
+cd employee-service       then   mvn spring-boot:run
+cd department-service     then   mvn spring-boot:run
+cd notification-service   then   mvn spring-boot:run
+cd api-gateway            then   mvn spring-boot:run</pre>
+<table>
+<tr><th>Address</th><th>Shows</th></tr>
+<tr><td><code>http://localhost:3000</code></td><td>Grafana: the dashboard opens by itself, without a login</td></tr>
+<tr><td><code>http://localhost:9411</code></td><td>Zipkin: press <b>Run query</b>, then <b>Show</b> on a trace</td></tr>
+<tr><td><code>http://localhost:9090/targets</code></td><td>Prometheus: every service it asks, and whether it answered</td></tr>
+<tr><td><code>http://localhost:8500</code>, <code>http://localhost:8086</code></td><td>Consul and Kafka UI, as before</td></tr>
+</table>
+
+<h3>Try it</h3>
+<p>Run <code>api.http</code>. Send the requests several times, so that the charts have something to show.</p>
+<p><b>1. Follow a request.</b> Send <code>GET /api/employees/1/details</code> and find it in Zipkin: api-gateway, employee-service, department-service.</p>
+<p><b>2. Find the slow part.</b> Set <code>response-delay: 1s</code> in <code>consul-config/department-service.yaml</code>, load it with <code>docker compose exec consul sh consul-config/load.sh</code>, and send the request again. All services look slow in Grafana, because they wait for each other. Zipkin shows which one it is. Set the value back to <code>0s</code> and load again.</p>
+<p><b>3. From the trace to the logs.</b> Copy the trace id from Zipkin and search for it in the terminals. The same id is in the log of each service:</p>
+<pre>[employee-service]   [6b2906b41de837cb...] GET /api/employees/1/details
+[department-service] [6b2906b41de837cb...] GET /api/departments/1            (shortened)</pre>
+<p><b>4. Follow a saga.</b> Create a department and delete it. Its trace looks like the picture on the previous pages.</p>
+<p><b>5. Break something and watch Grafana.</b> Run <code>docker compose stop kafka</code> and create employees: the number of waiting events goes up. After <code>docker compose start kafka</code> it falls back to 0. Then start a second department-service on port 8083, as in step 5, and end its Java process in Task Manager: it shows <code>DOWN</code>.</p>
+<img src="grafana.png" alt="Grafana dashboard with services, circuit breakers, waiting events, requests, errors and response times">
+<p class="cap">Kafka is stopped, and one of two department-services has just crashed. The top row says so at once. The gateway reports the first errors, until the registry has noticed the crash.</p>
+
+<h3>Good to know</h3>
+<ul>
+<li><b>Watch what users feel first</b>: requests, errors, response time. Memory and other inner values help to explain a problem, not to find it.</li>
+<li><b>"95% are faster than" says more than an average.</b> An average hides the few users who wait very long.</li>
+<li><b>A service that is stopped with Ctrl+C disappears</b> from the dashboard, because it signs off in Consul. Only a crashed one shows <code>DOWN</code>.</li>
+<li><b>Observability must not cause failures.</b> Stop Zipkin and the services work on. They only lose the traces of that time.</li>
+<li><b>Every request is traced here.</b> With a lot of traffic one in ten or fewer is enough: <code>management.tracing.sampling.probability</code>.</li>
+<li><b>The metrics are open to anyone who can reach the port.</b> That is fine on your own computer. In production, put <code>/actuator</code> on a port that is not reachable from outside.</li>
+<li><b>Nobody looks at charts all day.</b> Real systems send an alert, for example when events wait for more than 5 minutes.</li>
+</ul>
+
+<h3>What we gained and what it cost</h3>
+<table>
+<tr><th>Gained</th><th>Cost</th><th>Addressed in</th></tr>
+<tr><td>Problems are visible before users report them</td><td>Three more systems to run</td><td>Step 10, deployment</td></tr>
+<tr><td>One request can be followed through all services and Kafka</td><td>The trace id must be carried by hand where Spring cannot do it</td><td>Stays, by design</td></tr>
+<tr><td>Business numbers next to technical ones</td><td>Someone has to choose the right ones</td><td>Stays, by design</td></tr>
+</table>
+
+<h3>Check your understanding</h3>
+<ol>
+<li>Grafana shows that all services became slow at the same time. How do you find the cause?</li>
+<li>Why does Prometheus ask Consul for the services, and not read a fixed list?</li>
+<li>What would the trace of a saga look like without the column <code>trace_parent</code>?</li>
+</ol>
+
+<h3>Next: step 10, deployment</h3>
+<p>Starting the system takes six terminals. Step 10 puts every service into its own container, so that one command starts everything, on any computer.</p>
+<h2 class="new">Step 10: Deployment</h2>
+<p><b>Problem.</b> Starting the system takes six terminals, Java and Maven. If a service crashes at night, it stays down until somebody notices. An update means stopping a service first.</p>
+<p><b>Pattern.</b> Service per container: each service is packed into an image together with everything it needs. A platform, here Kubernetes, runs the images. You no longer say "start this". You describe what should be running, and Kubernetes makes it so, again and again.</p>
+
+<h3>From code to a running pod</h3>
+<svg viewBox="0 0 700 250" role="img" aria-label="Source code is built into images with docker, loaded into minikube, where Kubernetes runs pods. Only the gateway is reachable from outside.">
+<g font-size="12" text-anchor="middle">
+<rect x="6" y="20" width="120" height="48" fill="#fff" stroke="#1d2433"/><text x="66" y="41" font-weight="600">Dockerfile</text><text x="66" y="57" font-size="11">one per service</text><path d="M126 44H188" stroke="#1d2433" marker-end="url(#a)"/><text x="157" y="36" font-size="11">build</text>
+<rect x="190" y="20" width="120" height="48" fill="#fff" stroke="#1d2433"/><text x="250" y="41" font-weight="600">Image</text><text x="250" y="57" font-size="11">ems/...:1.0</text><path d="M250 68V100" stroke="#1d2433" marker-end="url(#a)"/><text x="258" y="86" font-size="11" text-anchor="start">load</text>
+<rect x="400" y="20" width="150" height="48" fill="#fff" stroke="#1d2433"/><text x="475" y="41" font-weight="600">kustomization.yaml</text><text x="475" y="57" font-size="11">what should run</text><path d="M475 68V100" stroke="#1d2433" marker-end="url(#a)"/><text x="483" y="86" font-size="11" text-anchor="start">kubectl apply</text>
+<rect x="120" y="102" width="574" height="142" fill="#f4f5f8" stroke="#1d2433"/><text x="407" y="120" font-weight="600">Kubernetes cluster (Minikube)</text>
+<rect x="6" y="156" width="84" height="44" fill="#fff" stroke="#1d2433"/><text x="48" y="182" font-weight="600">Client</text><path d="M90 178H138" stroke="#7a1020" stroke-width="2" marker-end="url(#a)"/><text x="104" y="150" font-size="11">8090</text>
+<rect x="140" y="156" width="110" height="44" fill="#fbeef0" stroke="#7a1020"/><text x="195" y="182" font-weight="600">api-gateway</text><path d="M250 178H278" stroke="#7a1020" stroke-width="2" marker-end="url(#a)"/>
+<rect x="280" y="132" width="200" height="104" fill="#fff" stroke="#1d2433"/>
+<rect x="290" y="140" width="180" height="20" fill="#fbeef0" stroke="#7a1020"/><text x="380" y="154" font-size="11">auth-service</text>
+<rect x="290" y="163" width="180" height="20" fill="#fbeef0" stroke="#7a1020"/><text x="380" y="177" font-size="11">employee-service</text>
+<rect x="290" y="186" width="88" height="20" fill="#fbeef0" stroke="#7a1020"/><text x="334" y="200" font-size="11">department</text><rect x="382" y="186" width="88" height="20" fill="#fbeef0" stroke="#7a1020"/><text x="426" y="200" font-size="11">department</text>
+<rect x="290" y="209" width="180" height="20" fill="#fbeef0" stroke="#7a1020"/><text x="380" y="223" font-size="11">notification-service</text>
+<path d="M480 184H508" stroke="#1d2433" marker-end="url(#a)"/>
+<rect x="510" y="132" width="176" height="104" fill="#fff" stroke="#1d2433"/><text x="598" y="158" font-size="11">4 databases, Kafka</text><text x="598" y="180" font-size="11">Consul, Kafka UI</text><text x="598" y="202" font-size="11">Prometheus, Grafana</text><text x="598" y="224" font-size="11">Zipkin</text>
+</g></svg>
+
+<h3>Kubernetes in seven words</h3>
+<table>
+<tr><th>Word</th><th>Meaning</th><th>Here</th></tr>
+<tr><td>Pod</td><td>One running container. It can disappear at any time and is then replaced by a new one</td><td>15 pods</td></tr>
+<tr><td>Deployment</td><td>"Keep so many pods of this image running"</td><td>Our five services, Grafana and other tools</td></tr>
+<tr><td>StatefulSet</td><td>The same for pods with storage of their own</td><td>Databases, Kafka, Consul</td></tr>
+<tr><td>Service</td><td>A fixed name and address in front of pods</td><td><code>consul</code>, <code>kafka</code>, <code>employee-db</code></td></tr>
+<tr><td>ConfigMap</td><td>Files that the pods can read</td><td><code>consul-config/</code>, <code>init.sql</code></td></tr>
+<tr><td>Secret</td><td>The same for passwords</td><td><code>k8s/secrets.yaml</code></td></tr>
+<tr><td>Probe</td><td>A question that Kubernetes asks each pod: are you alive, are you ready?</td><td>The health pages of Actuator</td></tr>
+</table>
+
+<h3>The image</h3>
+<pre># employee-service/Dockerfile (shortened)
+FROM maven:3.9-eclipse-temurin-17 AS build          # stage 1: build the program
+COPY pom.xml .
+COPY src src
+RUN mvn -q -B package
+RUN java -Djarmode=tools -jar target/*.jar extract --destination app
+
+FROM eclipse-temurin:17-jre                         # stage 2: only what is needed to run it
+COPY --from=build /build/app/lib lib
+COPY --from=build /build/app/*.jar app.jar
+USER 1000                                           # not root
+ENTRYPOINT ["java", "-XX:ActiveProcessorCount=2", "-XX:MaxRAMPercentage=60", "-jar", "app.jar"]</pre>
+<p>The computer that builds it needs Docker, but neither Java nor Maven.</p>
+
+<h3>The description</h3>
+<pre># k8s/department-service.yaml (shortened)
+kind: Deployment
+spec:
+  replicas: 1                     # how many pods
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0           # update: start the new pod first, then stop the old one
+  template:
+    spec:
+      containers:
+        - image: ems/department-service:1.0
+          env:
+            - name: SERVICE_HOST  # the pod's own address, for Consul
+              valueFrom: { fieldRef: { fieldPath: status.podIP } }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: ems-secrets, key: department-db-password } }
+          livenessProbe:          # no answer: restart the container
+            httpGet: { path: /actuator/health/liveness, port: 8082 }
+          readinessProbe:         # not ready: the update waits
+            httpGet: { path: /actuator/health/readiness, port: 8082 }
+          lifecycle:
+            preStop: ...          # sign off in Consul, wait 10 seconds, then stop</pre>
+<p><code>kustomization.yaml</code> lists all these files, so one command starts everything.</p>
+
+<h3>What changed from step 9</h3>
+<p>No Java code. The settings were outside the services since step 2, and this is where it pays off.</p>
+<table>
+<tr><th>File</th><th>Change</th></tr>
+<tr><td><code>Dockerfile</code> in all five</td><td>New: how to build the image</td></tr>
+<tr><td><code>docker-compose.yml</code></td><td>Now only builds the five images</td></tr>
+<tr><td><code>start.cmd</code></td><td>New: creates the cluster and starts everything</td></tr>
+<tr><td><code>kustomization.yaml</code>, <code>k8s/</code></td><td>New: everything that runs</td></tr>
+<tr><td><code>consul-config/</code></td><td>Names such as <code>employee-db</code> and <code>kafka</code> instead of <code>localhost</code>. Each pod registers under its own name. The gateway has timeouts. Consul has storage</td></tr>
+<tr><td><code>prometheus.yml</code></td><td>Uses the addresses of the pods</td></tr>
+</table>
+
+<h2 class="new">Run step 10</h2>
+<p>You need Docker, Minikube and kubectl, and about 8 GB of free memory. Stop step 9 first: press Ctrl+C in its service terminals and run <code>docker compose down</code> in <code>09-observability</code> (the data is kept). Ports 3000, 8086, 8090, 8500, 9090 and 9411 must be free. One terminal in <code>10-deployment</code> is enough.</p>
+<pre>.\start.cmd
+kubectl get pods --watch</pre>
+<p>The script contains the commands in the right order. Open it and read them:</p>
+<table>
+<tr><th>Part</th><th>Commands</th><th>What they do</th></tr>
+<tr><td>1. Cluster</td><td><code>minikube start -p ems ...</code></td><td>Creates a cluster of its own, named <code>ems</code>. Other Minikube clusters are not touched. Each <code>--ports</code> opens one port on your computer</td></tr>
+<tr><td>2. Images</td><td><code>docker compose build</code>, <code>docker save</code>, <code>minikube image load</code></td><td>Builds the five images and hands them to the cluster. The first build downloads the libraries</td></tr>
+<tr><td>3. Start</td><td><code>kubectl apply -k .</code></td><td>Starts everything that <code>kustomization.yaml</code> lists</td></tr>
+</table>
+<p>The first time, Kubernetes downloads Postgres, Kafka and the other images. After that it takes about three minutes until all 15 pods show <code>1/1</code>. Stop watching with Ctrl+C. The addresses are the same as before: the gateway on 8090, Grafana on 3000, Zipkin on 9411, Consul on 8500, Kafka UI on 8086.</p>
+
+<h3>Try it</h3>
+<p>Run <code>api.http</code>. It works as in step 9, except for port 8081: employee-service cannot be reached from outside any more. This closes the gap that was left open in step 4.</p>
+<p><b>1. Kubernetes repairs.</b> Delete a pod and look again. A new one is already starting.</p>
+<pre>kubectl delete pod -l app=department-service
+kubectl get pods</pre>
+<p><b>2. Scale.</b> After about a minute Consul shows three instances, and the log shows that all of them get requests.</p>
+<pre>kubectl scale deployment department-service --replicas=3
+kubectl logs -l app=department-service -c department-service --prefix --tail=5</pre>
+<p><b>3. Update without a break.</b> Send request 6 of <code>api.http</code> again and again while this runs. No request fails.</p>
+<pre>kubectl rollout restart deployment department-service
+kubectl rollout status deployment department-service</pre>
+<p>For a real update, build the image as <code>1.1</code>, change the number in the YAML file and apply it. <code>kubectl rollout undo deployment department-service</code> goes back.</p>
+<p><b>4. Data survives.</b> Create an employee, then run <code>kubectl delete pod employee-db-0</code>. The new pod gets the old storage, and the employee is still there.</p>
+<p><b>5. Change a setting while running.</b> Edit a value in <code>consul-config/</code>, for example <code>response-delay</code>. It takes up to a minute or two until the file has reached the pod. Then load it, as in step 2:</p>
+<pre>kubectl apply -k .
+kubectl exec consul-0 -- sh consul-config/load.sh</pre>
+<p><code>apply</code> also sets the number of pods back to what the files say. A change made with <code>kubectl scale</code> is gone after it, so write lasting changes into the files.</p>
+
+<h3>When something does not start</h3>
+<table>
+<tr><th>You see</th><th>Look at</th></tr>
+<tr><td><code>port is already allocated</code></td><td>Step 9 is still running. Run <code>docker compose down</code> in its folder, then <code>minikube delete -p ems</code>, and start again</td></tr>
+<tr><td><code>Pending</code></td><td><code>kubectl describe pod NAME</code>: often too little memory</td></tr>
+<tr><td><code>ErrImagePull</code> for an <code>ems/</code> image</td><td>The image is not in the cluster. Run <code>start.cmd</code> again</td></tr>
+<tr><td><code>CrashLoopBackOff</code></td><td><code>kubectl logs NAME --previous</code>: the log of the container that crashed</td></tr>
+<tr><td><code>0/1 Running</code> for a long time</td><td>It is still starting. <code>kubectl logs NAME</code> shows how far it is</td></tr>
+</table>
+<p><b>Clean up.</b> <code>minikube stop -p ems</code> pauses the cluster and keeps the data. <code>minikube delete -p ems</code> removes it with all data.</p>
+
+<h3>Good to know</h3>
+<ul>
+<li><b>Two systems now know where services are.</b> Kubernetes has names of its own, and we use them for Kafka, Consul and the databases. Our services still find each other through Consul, so that the code did not have to change. A project that starts on Kubernetes often leaves Consul out and uses Services and ConfigMaps.</li>
+<li><b>An update without a break needs care.</b> The old pod signs off in Consul and waits 10 seconds, because others may still have its address in their list.</li>
+<li><b>The address of a dead pod does not refuse a call, it stays silent.</b> Without a timeout the caller hangs. That is why the gateway got one in this step.</li>
+<li><b>What must not be forgotten needs storage.</b> Until step 9 Consul kept everything in memory. Here a pod can be replaced at any time, and an empty registry would make every service invisible.</li>
+<li><b>Tell Java how much it may use.</b> It sees all processors of the computer, not the share of its pod, and starts too many threads.</li>
+<li><b>A Secret is not encrypted.</b> It only keeps passwords apart from the rest. Real ones come from a vault and never go into the repository.</li>
+<li><b>This is one computer.</b> A real cluster has several machines, so that one of them may fail. Databases are then often run outside the cluster.</li>
+</ul>
+
+<h3>What we gained and what it cost</h3>
+<table>
+<tr><th>Gained</th><th>Cost</th></tr>
+<tr><td>One command starts everything, on any computer with Docker</td><td>A new system to learn, with many files</td></tr>
+<tr><td>Crashed services come back by themselves</td><td>A pod can disappear at any time, and the code must cope with that</td></tr>
+<tr><td>Updates and scaling without a break</td><td>More memory and a longer start than on your own computer</td></tr>
+<tr><td>Only the gateway is open to the outside</td><td>You need tools such as <code>kubectl</code> to look inside</td></tr>
+</table>
+
+<h3>Check your understanding</h3>
+<ol>
+<li>What is the difference between "alive" and "ready"? What does Kubernetes do in each case?</li>
+<li>Why do the databases use a StatefulSet, and our services a Deployment?</li>
+<li>Which steps of this course made it possible to move to Kubernetes without changing Java code?</li>
+</ol>
+
+<h3>The end of the road</h3>
+<p>You started with one application cut in two. Now a system of five services finds its own parts, survives failures, reports about itself, and repairs itself. Each pattern solved a problem, and each one had a price. The most important skill is to know when you do not need one. To practise, build the <b>City Library</b> from <code>Capstone-Project-City-Library.pdf</code>.</p>
 </body></html>
