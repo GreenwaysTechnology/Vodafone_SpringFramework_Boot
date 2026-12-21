@@ -1,0 +1,51 @@
+### Step 6 - Resilience. Requests 1 to 4 need every service up; from 5 on, follow the comments.
+@gateway = http://localhost:8090
+
+### 1. Log in as ADMIN. The token is kept for the requests below.
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "admin123" }
+
+> {% client.global.set("admin", response.body.token); %}
+
+### Log in as EMPLOYEE
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "ravi", "password": "ravi1234" }
+
+> {% client.global.set("employee", response.body.token); %}
+
+### 2. employee-service calls department-service. "departmentAvailable" is true.
+GET {{gateway}}/api/employees/1/details
+Authorization: Bearer {{employee}}
+
+### 3. The other direction. "employeesAvailable" is true.
+GET {{gateway}}/api/departments/1/employees
+Authorization: Bearer {{employee}}
+
+### 4. The circuit breaker in employee-service: CLOSED. Direct call, the gateway does not route /actuator.
+GET http://localhost:8081/actuator/circuitbreakers
+
+### 5. Stop department-service. Send this at least 6 times: 200 each time, with "departmentAvailable": false.
+GET {{gateway}}/api/employees/1/details
+Authorization: Bearer {{employee}}
+
+### 6. The state is now OPEN. After 10 seconds it is HALF_OPEN.
+GET http://localhost:8081/actuator/circuitbreakers
+
+### 7. A write has no fallback: 503, and nothing is saved
+POST {{gateway}}/api/employees
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "firstName": "Kiran", "lastName": "Das", "email": "kiran.das@example.com",
+  "designation": "Accountant", "salary": 60000, "joiningDate": "2026-01-05", "departmentId": 3 }
+
+### 8. Start department-service, wait until it is passing in Consul, and send this twice: the circuit closes
+GET {{gateway}}/api/employees/1/details
+Authorization: Bearer {{employee}}
+
+### 9. The circuit breaker in department-service, for calls to employee-service
+GET http://localhost:8082/actuator/circuitbreakers

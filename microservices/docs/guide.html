@@ -34,14 +34,14 @@ svg text{font-family:"Segoe UI",Arial,sans-serif;fill:#1d2433}
 <tr><td>2</td><td>02-central-config</td><td>Externalized configuration</td><td>Consul holds the settings (built)</td></tr>
 <tr><td>3</td><td>03-service-discovery</td><td>Service registry</td><td>Services register in Consul by name (built)</td></tr>
 <tr><td>4</td><td>04-api-gateway</td><td>API gateway</td><td>One entry point, JWT checked at the edge (built)</td></tr>
-<tr class="now"><td>5</td><td>05-service-calls</td><td>Synchronous communication</td><td>Services call each other by name with RestClient (built)</td></tr>
-<tr><td>6</td><td>06-resilience</td><td>Circuit breaker, retry, timeout</td><td>Fallback when Department is down</td></tr>
+<tr><td>5</td><td>05-service-calls</td><td>Synchronous communication</td><td>Services call each other by name with RestClient (built)</td></tr>
+<tr class="now"><td>6</td><td>06-resilience</td><td>Circuit breaker, retry, timeout</td><td>Fallback when a called service is down (built)</td></tr>
 <tr><td>7</td><td>07-events</td><td>Asynchronous messaging</td><td>Kafka and a Notification service</td></tr>
 <tr><td>8</td><td>08-saga-outbox</td><td>Saga, transactional outbox</td><td>Consistency across services</td></tr>
 <tr><td>9</td><td>09-observability</td><td>Metrics, tracing, health</td><td>Actuator, Micrometer, Zipkin, Grafana</td></tr>
 <tr><td>10</td><td>10-deployment</td><td>Service per container</td><td>Docker images, then Kubernetes</td></tr>
 </table>
-<p>Steps 1 to 5 exist today. Steps 6 to 10 follow the roadmap in the course deck, and their folder names are proposals. The deck uses Spring Cloud Config Server for step 2 and Eureka for step 3; this project uses Consul, which can do both jobs.</p>
+<p>Steps 1 to 6 exist today. Steps 7 to 10 follow the roadmap in the course deck, and their folder names are proposals. The deck uses Spring Cloud Config Server for step 2 and Eureka for step 3; this project uses Consul, which can do both jobs.</p>
 
 <h2 class="new">Step 1: Decomposition</h2>
 <p><b>Problem.</b> In a single application, employees and departments share one codebase, one database and one release. A change to either means redeploying both.</p>
@@ -87,6 +87,7 @@ private Long departmentId;      // a plain id, not @ManyToOne Department</code><
 <pre>microservices/
   Microservices-Step-by-Step-Guide.pdf    this document
   docs/                                   source of this document
+  06-resilience/                          step 6
   05-service-calls/                       step 5
   04-api-gateway/                         step 4
   03-service-discovery/                   step 3
@@ -657,4 +658,154 @@ GET /api/employees/1              200</pre>
 
 <h3>Next: step 6, resilience</h3>
 <p>A slow or stopped department-service now hurts employee-service. Step 6 protects the caller with a timeout, a retry and a circuit breaker.</p>
+<h2 class="new">Step 6: Resilience</h2>
+<p><b>Problem.</b> Since step 5 a failure spreads. If department-service stops, employee details fail too. If it is only slow, it is worse: every caller waits, and waiting requests use up the threads of employee-service.</p>
+<p><b>Pattern.</b> The caller protects itself. It limits how long it waits (timeout), tries once more (retry), stops calling a service that keeps failing (circuit breaker), and has a plan for having no answer (fallback).</p>
+
+<h3>Three layers around one call</h3>
+<svg viewBox="0 0 700 176" role="img" aria-label="A call passes the circuit breaker, the retry and the timeout before it reaches department-service. If it fails, the fallback answers.">
+<g font-size="12" text-anchor="middle">
+<rect x="6" y="40" width="104" height="60" fill="#fff" stroke="#1d2433"/><text x="58" y="66">Controller</text><text x="58" y="84" font-size="11">findById(1)</text>
+<path d="M110 70H148" stroke="#1d2433" marker-end="url(#a)"/>
+<rect x="150" y="8" width="380" height="124" fill="#fbeef0" stroke="#7a1020"/><text x="215" y="66" font-weight="600">Circuit breaker</text><text x="215" y="84" font-size="11">still worth trying?</text>
+<rect x="282" y="22" width="236" height="96" fill="#fff" stroke="#7a1020"/><text x="330" y="66" font-weight="600">Retry</text><text x="330" y="84" font-size="11">once more</text>
+<rect x="380" y="36" width="126" height="68" fill="#f4f5f8" stroke="#1d2433"/><text x="443" y="66" font-weight="600">Timeout</text><text x="443" y="84" font-size="11">at most 2 seconds</text>
+<path d="M506 70H556" stroke="#1d2433" marker-end="url(#a)"/>
+<rect x="558" y="40" width="136" height="60" fill="#fff" stroke="#1d2433"/><text x="626" y="74">department-service</text>
+<path d="M215 132V156H58V102" fill="none" stroke="#7a1020" stroke-width="2" marker-end="url(#a)"/><text x="228" y="160" font-size="11" text-anchor="start">no answer, or the circuit is open: the fallback decides what the client gets</text>
+</g></svg>
+<table>
+<tr><th>Layer</th><th>Helps against</th><th>Setting</th></tr>
+<tr><td>Timeout</td><td>A slow service</td><td>500 ms to connect, 2 seconds to wait for the answer</td></tr>
+<tr><td>Retry</td><td>A short fault, or one crashed instance: the second try goes to the next instance</td><td>One more try after 100 ms</td></tr>
+<tr><td>Circuit breaker</td><td>A service that stays down</td><td>Opens when half of the last 10 calls failed, after at least 5</td></tr>
+<tr><td>Fallback</td><td>Having no answer</td><td>Reads: part of the answer. Writes: 503</td></tr>
+</table>
+
+<h3>The three states of a circuit breaker</h3>
+<svg viewBox="0 0 700 150" role="img" aria-label="Closed goes to open after failures, open goes to half-open after 10 seconds, half-open goes to closed on success or back to open on failure">
+<g font-size="12" text-anchor="middle">
+<rect x="6" y="46" width="150" height="56" fill="#fff" stroke="#1d2433"/><text x="81" y="70" font-weight="600">CLOSED</text><text x="81" y="88" font-size="11">calls go through</text>
+<rect x="275" y="46" width="150" height="56" fill="#fbeef0" stroke="#7a1020"/><text x="350" y="70" font-weight="600">OPEN</text><text x="350" y="88" font-size="11">fails at once, no call</text>
+<rect x="544" y="46" width="150" height="56" fill="#f4f5f8" stroke="#1d2433"/><text x="619" y="70" font-weight="600">HALF_OPEN</text><text x="619" y="88" font-size="11">two test calls</text>
+<path d="M156 74H273" stroke="#1d2433" marker-end="url(#a)"/><text x="214" y="66" font-size="11">half the calls failed</text>
+<path d="M425 62H542" stroke="#1d2433" marker-end="url(#a)"/><text x="483" y="54" font-size="11">after 10 seconds</text>
+<path d="M544 88H427" stroke="#1d2433" marker-end="url(#a)"/><text x="485" y="104" font-size="11">tests failed</text>
+<path d="M619 46V16H81V44" fill="none" stroke="#1d2433" marker-end="url(#a)"/><text x="350" y="32" font-size="11">tests succeeded</text>
+</g></svg>
+<p>The name comes from the fuse box: a closed circuit lets the current flow, an open one does not. An open circuit gives the client a fast answer, and gives the broken service time to recover.</p>
+
+<h3>The code</h3>
+<p>Only the class that makes the call changes. It wraps the step 5 call in a retry, and the retry in a circuit breaker:</p>
+<pre>// employee-service: DepartmentClient.java (shortened)
+private final RetryTemplate retry = new RetryTemplate(RetryPolicy.builder()
+        .includes(ResourceAccessException.class, HttpServerErrorException.class)
+        .maxRetries(1)
+        .delay(Duration.ofMillis(100))
+        .build());
+
+public Optional&lt;Department&gt; findById(Long id) {
+    return circuitBreaker.run(() -&gt; retry.invoke(() -&gt; call(id)), failure -&gt; {
+        throw new ServiceUnavailableException("department-service", failure);
+    });
+}</pre>
+<p><code>call(id)</code> is the RestClient call of step 5. The controller chooses the fallback, because the right one depends on the request:</p>
+<pre>// EmployeeController.java, GET /api/employees/{id}/details
+try {
+    return new EmployeeDetails(employee,
+            departments.findById(employee.departmentId()).orElse(null), true);
+} catch (ServiceUnavailableException e) {
+    return new EmployeeDetails(employee, null, false);      // departmentAvailable = false
+}</pre>
+<p><code>POST /api/employees</code> has no such fallback. Saving an employee without checking the department would be a guess, so the client gets a 503 and can try again.</p>
+
+<h3>The settings</h3>
+<p>They live in Consul. The rules for the circuit breaker are shared, the timeouts belong to each service.</p>
+<pre># consul-config/application.yaml            # consul-config/employee-service.yaml
+resilience4j:                               spring:
+  circuitbreaker:                             http:
+    configs:                                    clients:
+      default:                                    connect-timeout: 500ms
+        sliding-window-size: 10                   read-timeout: 2s
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2</pre>
+<p>Restart the services after changing these values.</p>
+
+<h3>What changed from step 5</h3>
+<table>
+<tr><th>File</th><th>Change</th></tr>
+<tr><td><code>pom.xml</code> of both services</td><td><code>spring-cloud-starter-circuitbreaker-resilience4j</code>. The retry is part of Spring itself</td></tr>
+<tr><td><code>DepartmentClient</code>, <code>EmployeeClient</code></td><td>Retry and circuit breaker around the call</td></tr>
+<tr><td><code>EmployeeDetails</code>, <code>DepartmentWithEmployees</code></td><td>New field <code>departmentAvailable</code> / <code>employeesAvailable</code></td></tr>
+<tr><td>Controllers</td><td>The fallback for the two combined reads</td></tr>
+<tr><td><code>consul-config/</code></td><td>Timeouts, circuit breaker rules, and <code>/actuator/circuitbreakers</code> switched on</td></tr>
+<tr><td><code>api-gateway</code>, <code>auth-service</code></td><td>No code change</td></tr>
+<tr><td><code>docker-compose.yml</code></td><td>Database ports are now 5491, 5492 and 5493</td></tr>
+</table>
+
+<h2 class="new">Run step 6</h2>
+<p>Stop step 5 first: press Ctrl+C in its service terminals and run <code>docker compose stop</code> in <code>05-service-calls</code>. Ports 8081 to 8084, 8090, 8500 and 5491 to 5493 must be free. Each terminal starts in <code>06-resilience</code>.</p>
+<pre># Terminal 1: Consul and three databases
+docker compose up -d --wait
+
+# Terminals 2 to 5: one service in each
+cd auth-service         then   mvn spring-boot:run
+cd employee-service     then   mvn spring-boot:run
+cd department-service   then   mvn spring-boot:run
+cd api-gateway          then   mvn spring-boot:run</pre>
+<p>Wait until all four are passing at <code>http://localhost:8500</code>. Calls made before that find no instance, and count as failures.</p>
+
+<h3>Try it</h3>
+<p>The requests are in <code>api.http</code>. Its comments say when to stop and start a service.</p>
+<p><b>1. Everything works.</b> The circuit is closed.</p>
+<pre>GET http://localhost:8090/api/employees/1/details
+200  { "employee": { ... }, "department": {"id":1,"name":"Engineering", ... },
+       "departmentAvailable": true }
+
+GET http://localhost:8081/actuator/circuitbreakers
+     "department-service": { "state": "CLOSED", ... }</pre>
+<p><b>2. The retry hides a crash.</b> Start a second department-service, wait until both are passing, then stop the second one and send the details request several times at once. Every answer still has the department.</p>
+<pre>cd department-service
+mvn spring-boot:run "-Dspring-boot.run.arguments=--server.port=8083"</pre>
+<p><b>3. Stop department-service completely</b> and send the requests again. In step 5 the first one was a 503.</p>
+<pre>GET  /api/employees/1/details     200  "department": null, "departmentAvailable": false
+POST /api/employees               503  department-service did not answer</pre>
+<p>After at most five failed requests the state is <code>OPEN</code>. The log of employee-service now says <code>CircuitBreaker 'department-service' is OPEN</code>: it no longer tries. After 10 seconds the state is <code>HALF_OPEN</code>.</p>
+<p><b>4. Let it recover.</b> Start department-service and wait until it is passing. Two details requests succeed, and the state is <code>CLOSED</code> again. Nobody had to restart employee-service.</p>
+<p><b>5. Make it slow.</b> Set <code>response-delay: 5s</code> in <code>consul-config/department-service.yaml</code> and load it:</p>
+<pre>docker compose exec consul sh consul-config/load.sh</pre>
+<p>The details request now takes about 4 seconds: two tries of 2 seconds. After at most five of them the circuit opens, and the same request takes a few milliseconds. Set the value back to <code>0s</code> and load again.</p>
+<p><b>6. The other direction.</b> Stop employee-service. The department is still shown, only its people are missing:</p>
+<pre>GET http://localhost:8090/api/departments/1/employees
+200  { "department": { ... }, "employees": null, "employeesAvailable": false }</pre>
+
+<h3>Good to know</h3>
+<ul>
+<li><b>A 404 is not a failure.</b> The other service answered. It is not retried and does not open the circuit.</li>
+<li><b>Retry only what is safe to repeat.</b> A GET is. A POST may have been carried out although its answer got lost, and a retry would do it twice.</li>
+<li><b>A retry is extra load.</b> One is enough here. Many retries can finish off a service that is already struggling, so the circuit breaker sits outside the retry.</li>
+<li><b>Say when data is missing.</b> <code>"department": null</code> alone could mean that it was deleted. <code>departmentAvailable</code> tells the two cases apart.</li>
+<li><b>Each instance has its own circuit breaker.</b> Two employee-services learn separately that department-service is down.</li>
+<li><b>The gateway does not retry.</b> If an instance of employee-service crashes, some requests from clients still fail for a few seconds, as seen in step 4.</li>
+</ul>
+
+<h3>What we gained and what it cost</h3>
+<table>
+<tr><th>Gained</th><th>Cost</th><th>Addressed in</th></tr>
+<tr><td>A stopped service no longer breaks the reads of others</td><td>Clients must handle an incomplete answer</td><td>Stays, by design</td></tr>
+<tr><td>A slow service is cut off after a few calls</td><td>More settings to choose and to watch</td><td>Step 9, observability</td></tr>
+<tr><td>One crashed instance goes unnoticed</td><td>Creating an employee still needs both services</td><td>Stays, the check needs an answer</td></tr>
+</table>
+
+<h3>Check your understanding</h3>
+<ol>
+<li>Why is a slow service more dangerous for its callers than a stopped one?</li>
+<li>What would happen if the circuit breaker counted a 404 as a failure?</li>
+<li>Why does the details request have a fallback, but creating an employee has none?</li>
+</ol>
+
+<h3>Next: step 7, events</h3>
+<p>Every call so far makes the caller wait. Step 7 lets a service announce that something happened, and others react in their own time, with Kafka in between.</p>
 </body></html>
