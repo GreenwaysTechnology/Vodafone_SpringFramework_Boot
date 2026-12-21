@@ -1,0 +1,12 @@
+# Consul key: config/department-service/data
+# Read only by department-service. Wins over the shared settings.
+server:
+  port: 8082
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5482/department_db
+    username: department
+
+ems:
+  response-delay: 0s      # training aid: set 5s to make this service slow

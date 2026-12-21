@@ -1,0 +1,73 @@
+### Step 4 - API gateway. Run top to bottom on fresh data (docker compose down -v, then up).
+# Every request goes to ONE address. The gateway finds the services in Consul.
+@gateway = http://localhost:8090
+@consul = http://localhost:8500
+
+### 1. No token: refused by the gateway, no service is called (401)
+GET {{gateway}}/api/employees
+
+### 2. Log in as ADMIN. The token is kept for the requests below.
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "admin123" }
+
+> {% client.global.set("admin", response.body.token); %}
+
+### Log in as EMPLOYEE
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "ravi", "password": "ravi1234" }
+
+> {% client.global.set("employee", response.body.token); %}
+
+### Wrong password (401)
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "wrong" }
+
+### 3. An EMPLOYEE may read. Two services, one address.
+GET {{gateway}}/api/employees
+Authorization: Bearer {{employee}}
+
+###
+GET {{gateway}}/api/departments/1
+Authorization: Bearer {{employee}}
+
+### 4. An EMPLOYEE may not write (403)
+DELETE {{gateway}}/api/employees/4
+Authorization: Bearer {{employee}}
+
+### 5. An ADMIN may
+POST {{gateway}}/api/departments
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "name": "Sales", "location": "Delhi" }
+
+###
+POST {{gateway}}/api/employees
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "firstName": "Kiran", "lastName": "Das", "email": "kiran.das@example.com",
+  "designation": "Sales Executive", "salary": 60000, "joiningDate": "2026-01-05", "departmentId": 4 }
+
+### 6. Register. Everyone who registers becomes an EMPLOYEE.
+POST {{gateway}}/api/auth/register
+Content-Type: application/json
+
+{ "username": "meera", "password": "meera1234" }
+
+### 7. Load balancing and discovery: start a second employee-service on 8083, then send this several times.
+# The X-Instance response header changes.
+GET {{gateway}}/api/employees/1
+Authorization: Bearer {{employee}}
+
+### 8. Around the gateway: the service itself checks nothing (200 without a token)
+GET http://localhost:8081/api/employees
+
+### Registry: all registered services, the gateway included
+GET {{consul}}/v1/catalog/services

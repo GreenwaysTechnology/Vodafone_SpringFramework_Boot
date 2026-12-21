@@ -1,0 +1,54 @@
+### Step 5 - Service calls. Run top to bottom on fresh data (docker compose down -v, then up).
+# client -> gateway -> (Consul) -> first service -> (Consul) -> second service
+@gateway = http://localhost:8090
+
+### 1. Log in as ADMIN. The token is kept for the requests below.
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "admin123" }
+
+> {% client.global.set("admin", response.body.token); %}
+
+### Log in as EMPLOYEE
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "ravi", "password": "ravi1234" }
+
+> {% client.global.set("employee", response.body.token); %}
+
+### 2. employee-service calls department-service
+GET {{gateway}}/api/employees/1/details
+Authorization: Bearer {{employee}}
+
+### 3. department-service calls employee-service
+GET {{gateway}}/api/departments/1/employees
+Authorization: Bearer {{employee}}
+
+### 4. An unknown department is now refused (400)
+POST {{gateway}}/api/employees
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "firstName": "Ghost", "lastName": "Worker", "email": "ghost.worker@example.com", "departmentId": 999 }
+
+### 5. A known department is accepted (201)
+POST {{gateway}}/api/employees
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "firstName": "Kiran", "lastName": "Das", "email": "kiran.das@example.com",
+  "designation": "Accountant", "salary": 60000, "joiningDate": "2026-01-05", "departmentId": 3 }
+
+### 6. Limitation: deleting a department still leaves its employees behind (204)...
+DELETE {{gateway}}/api/departments/3
+Authorization: Bearer {{admin}}
+
+### ...so "department" is null here
+GET {{gateway}}/api/employees/4/details
+Authorization: Bearer {{employee}}
+
+### 7. Stop department-service, then send request 2 again (503). This plain read still works (200).
+GET {{gateway}}/api/employees/1
+Authorization: Bearer {{employee}}

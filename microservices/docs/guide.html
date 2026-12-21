@@ -32,16 +32,16 @@ svg text{font-family:"Segoe UI",Arial,sans-serif;fill:#1d2433}
 <tr><th>Step</th><th>Folder</th><th>Pattern</th><th>What it adds</th></tr>
 <tr><td>1</td><td>01-decomposition</td><td>Decomposition, database per service</td><td>Employee and Department services (built)</td></tr>
 <tr><td>2</td><td>02-central-config</td><td>Externalized configuration</td><td>Consul holds the settings (built)</td></tr>
-<tr class="now"><td>3</td><td>03-service-discovery</td><td>Service registry</td><td>Services register in Consul by name (built)</td></tr>
-<tr><td>4</td><td>04-api-gateway</td><td>API gateway</td><td>One entry point, JWT checked at the edge</td></tr>
-<tr><td>5</td><td>05-service-calls</td><td>Synchronous communication</td><td>Employee calls Department, load balanced</td></tr>
+<tr><td>3</td><td>03-service-discovery</td><td>Service registry</td><td>Services register in Consul by name (built)</td></tr>
+<tr><td>4</td><td>04-api-gateway</td><td>API gateway</td><td>One entry point, JWT checked at the edge (built)</td></tr>
+<tr class="now"><td>5</td><td>05-service-calls</td><td>Synchronous communication</td><td>Services call each other by name with RestClient (built)</td></tr>
 <tr><td>6</td><td>06-resilience</td><td>Circuit breaker, retry, timeout</td><td>Fallback when Department is down</td></tr>
 <tr><td>7</td><td>07-events</td><td>Asynchronous messaging</td><td>Kafka and a Notification service</td></tr>
 <tr><td>8</td><td>08-saga-outbox</td><td>Saga, transactional outbox</td><td>Consistency across services</td></tr>
 <tr><td>9</td><td>09-observability</td><td>Metrics, tracing, health</td><td>Actuator, Micrometer, Zipkin, Grafana</td></tr>
 <tr><td>10</td><td>10-deployment</td><td>Service per container</td><td>Docker images, then Kubernetes</td></tr>
 </table>
-<p>Steps 1 to 3 exist today. Steps 4 to 10 follow the roadmap in the course deck, and their folder names are proposals. The deck uses Spring Cloud Config Server for step 2 and Eureka for step 3; this project uses Consul, which can do both jobs.</p>
+<p>Steps 1 to 5 exist today. Steps 6 to 10 follow the roadmap in the course deck, and their folder names are proposals. The deck uses Spring Cloud Config Server for step 2 and Eureka for step 3; this project uses Consul, which can do both jobs.</p>
 
 <h2 class="new">Step 1: Decomposition</h2>
 <p><b>Problem.</b> In a single application, employees and departments share one codebase, one database and one release. A change to either means redeploying both.</p>
@@ -87,6 +87,8 @@ private Long departmentId;      // a plain id, not @ManyToOne Department</code><
 <pre>microservices/
   Microservices-Step-by-Step-Guide.pdf    this document
   docs/                                   source of this document
+  05-service-calls/                       step 5
+  04-api-gateway/                         step 4
   03-service-discovery/                   step 3
   02-central-config/                      step 2
   01-decomposition/
@@ -338,7 +340,7 @@ spring:
           enabled: true
           ttl: 15s</pre>
 <p><b>Why heartbeats?</b> By default Consul calls each service to check it. Here Consul runs in a container and the services run on your machine, where <code>localhost</code> means something different to each of them. With heartbeats the service contacts Consul, so that problem disappears.</p>
-<p><b>Why are dead instances not removed automatically?</b> Consul can do that, with <code>health-check-critical-timeout</code>. But a service removed during a long database outage would not return by itself: in Spring Cloud Consul 5.1.1 the option meant for this, <code>reregister-service-on-failure</code>, has no effect. A critical entry is harmless, because callers ask only for passing instances. To remove one by hand:</p>
+<p><b>Why are dead instances not removed automatically?</b> Consul can do that, with <code>health-check-critical-timeout</code>. But a service removed during a long database outage would not return by itself: in Spring Cloud Consul 5.1.1 the option meant for this, <code>reregister-service-on-failure</code>, has no effect. A critical entry is harmless as long as callers ask only for passing instances. Spring does that only when told to, with a setting added in step 4. To remove one by hand:</p>
 <pre>docker compose exec consul consul services deregister -id=employee-service-8083</pre>
 
 <h2 class="new">Run step 3</h2>
@@ -393,4 +395,266 @@ docker compose start employee-db     # and passing again</pre>
 
 <h3>Next: step 4, API gateway</h3>
 <p>Clients still need to know two addresses. Step 4 adds one entry point that looks up each service in this registry and forwards requests to it.</p>
+<h2 class="new">Step 4: API gateway</h2>
+<p><b>Problem.</b> Clients must know the address of every service, and nobody checks who is calling. Adding a login to each service would repeat the same code everywhere.</p>
+<p><b>Pattern.</b> API gateway: one entry point in front of all services. It checks each request once, then forwards it to the right service.</p>
+
+<h3>The gateway uses the registry</h3>
+<p>This is the first step in which something <b>reads</b> the registry from step 3. The gateway holds no service addresses. It knows names, and asks Consul where those names are running.</p>
+<svg viewBox="0 0 700 330" role="img" aria-label="A client calls the gateway, which asks Consul for healthy instances and forwards the request to auth, employee or department service">
+<g font-size="12" text-anchor="middle">
+<rect x="10" y="60" width="110" height="50" fill="#fff" stroke="#1d2433"/><text x="65" y="90">Client</text>
+<path d="M120 85H228" stroke="#1d2433" marker-end="url(#a)"/><text x="174" y="77" font-size="11">request + JWT</text>
+<rect x="230" y="30" width="220" height="110" fill="#fbeef0" stroke="#7a1020"/><text x="340" y="52" font-weight="600">api-gateway, port 8090</text>
+<text x="340" y="76" font-size="11">1. check the token and role</text><text x="340" y="96" font-size="11">2. match the path to a name</text><text x="340" y="116" font-size="11">3. pick an instance, forward</text>
+<path d="M450 85H548" stroke="#1d2433" marker-end="url(#a)"/><text x="499" y="77" font-size="11">who is healthy?</text>
+<rect x="550" y="50" width="140" height="70" fill="#f4f5f8" stroke="#1d2433"/><text x="620" y="80" font-weight="600">Consul</text><text x="620" y="99" font-size="11">service registry</text>
+<path d="M270 140L120 208" stroke="#1d2433" marker-end="url(#a)"/><path d="M340 140V208" stroke="#1d2433" marker-end="url(#a)"/><path d="M410 140L570 208" stroke="#1d2433" marker-end="url(#a)"/>
+<text x="140" y="172" font-size="11">/api/auth</text><text x="390" y="180" font-size="11">/api/employees</text><text x="570" y="180" font-size="11">/api/departments</text>
+<rect x="20" y="210" width="180" height="46" fill="#fff" stroke="#1d2433"/><text x="110" y="230">auth-service</text><text x="110" y="247" font-size="11">port 8084</text>
+<rect x="250" y="210" width="180" height="46" fill="#fff" stroke="#1d2433"/><text x="340" y="230">employee-service</text><text x="340" y="247" font-size="11">ports 8081 and 8083</text>
+<rect x="490" y="210" width="180" height="46" fill="#fff" stroke="#1d2433"/><text x="580" y="230">department-service</text><text x="580" y="247" font-size="11">port 8082</text>
+<path d="M110 256V282" stroke="#1d2433" marker-end="url(#a)"/><path d="M340 256V282" stroke="#1d2433" marker-end="url(#a)"/><path d="M580 256V282" stroke="#1d2433" marker-end="url(#a)"/>
+<rect x="30" y="284" width="160" height="34" rx="10" fill="#fff" stroke="#1d2433"/><text x="110" y="305" font-size="11">auth_db, port 5473</text>
+<rect x="260" y="284" width="160" height="34" rx="10" fill="#fff" stroke="#1d2433"/><text x="340" y="305" font-size="11">employee_db, port 5471</text>
+<rect x="500" y="284" width="160" height="34" rx="10" fill="#fff" stroke="#1d2433"/><text x="580" y="305" font-size="11">department_db, port 5472</text>
+</g></svg>
+
+<h3>Routes are settings</h3>
+<p>The gateway is built with <b>Spring Cloud Gateway</b>. It has no controllers. A route connects a path to a service name, and <code>lb://</code> means "look this name up in the registry and share the calls between its instances".</p>
+<pre># consul-config/api-gateway.yaml (one of three routes)
+spring:
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            - id: employees
+              uri: lb://employee-service
+              predicates:
+                - Path=/api/employees/**</pre>
+
+<h3>Who may do what</h3>
+<p>The JWT security from the earlier Employee project returns, split in two. The new <b>auth-service</b> owns the users and issues tokens. The gateway checks them, without calling auth-service: both know the same signing secret, <code>JWT_SECRET</code>.</p>
+<table>
+<tr><th>Request</th><th>No token</th><th>EMPLOYEE</th><th>ADMIN</th></tr>
+<tr><td><code>POST /api/auth/login</code>, <code>/api/auth/register</code></td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+<tr><td><code>GET</code> employees, departments</td><td>401</td><td>Yes</td><td>Yes</td></tr>
+<tr><td><code>POST</code>, <code>PUT</code>, <code>DELETE</code></td><td>401</td><td>403</td><td>Yes</td></tr>
+</table>
+<p>401 means "I do not know who you are". 403 means "I know you, but you may not do this". The sample users are <code>admin</code> / <code>admin123</code> and <code>ravi</code> / <code>ravi1234</code>. Everyone who registers becomes an EMPLOYEE.</p>
+
+<h3>What changed from step 3</h3>
+<table>
+<tr><th>File</th><th>Change</th></tr>
+<tr><td><code>api-gateway/</code></td><td>New: <code>SecurityConfig</code> holds the table above, <code>GatewayExceptionHandler</code> answers 503 when a service cannot be reached</td></tr>
+<tr><td><code>auth-service/</code></td><td>New: login, register, and its own <code>auth_db</code></td></tr>
+<tr><td><code>consul-config/</code></td><td>New files for both, and two shared settings, shown below</td></tr>
+<tr><td><code>InstanceHeaderFilter</code></td><td>New in employee-service and department-service: the <code>X-Instance</code> response header names the instance that answered</td></tr>
+<tr><td><code>docker-compose.yml</code></td><td>Third database. Ports are now 5471, 5472 and 5473</td></tr>
+</table>
+<pre># consul-config/application.yaml (added part)
+spring:
+  cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s                  # reuse a list of addresses this long; default 35s
+    consul:
+      discovery:
+        query-passing: true      # healthy instances only; the default is false</pre>
+<p><b>Do not forget <code>query-passing</code>.</b> Without it, Spring Cloud Consul also hands out critical instances. A crashed instance then keeps receiving its share of the requests, and they all fail.</p>
+
+<h2 class="new">Run step 4</h2>
+<p>Stop step 3 first: press Ctrl+C in its service terminals and run <code>docker compose stop</code> in <code>03-service-discovery</code>. Ports 8081 to 8084, 8090, 8500 and 5471 to 5473 must be free. Each terminal starts in <code>04-api-gateway</code>.</p>
+<pre># Terminal 1: Consul and three databases
+docker compose up -d --wait
+
+# Terminals 2 to 5: one service in each
+cd auth-service         then   mvn spring-boot:run
+cd employee-service     then   mvn spring-boot:run
+cd department-service   then   mvn spring-boot:run
+cd api-gateway          then   mvn spring-boot:run</pre>
+<p>All four appear under Services at <code>http://localhost:8500</code>. Wait until they are passing.</p>
+
+<h3>Try it</h3>
+<p>Run <code>api.http</code> from top to bottom. It logs in and keeps the tokens for you.</p>
+<p><b>1. No token, no entry.</b></p>
+<pre>GET http://localhost:8090/api/employees      401</pre>
+<p><b>2. Log in, then use one address for everything.</b></p>
+<pre>POST http://localhost:8090/api/auth/login
+{ "username":"ravi", "password":"ravi1234" }
+200  {"token":"eyJhbGciOi...","tokenType":"Bearer",
+      "expiresInSeconds":3600,"role":"EMPLOYEE"}
+
+GET http://localhost:8090/api/employees      Authorization: Bearer eyJhbGciOi...   200
+GET http://localhost:8090/api/departments/1  Authorization: Bearer eyJhbGciOi...   200</pre>
+<p><b>3. The role decides.</b> Ravi may read but not delete. The same request with the admin token works.</p>
+<pre>DELETE http://localhost:8090/api/employees/4      ravi: 403      admin: 204</pre>
+<p><b>4. Watch discovery and load balancing.</b> Start a second instance in a new terminal:</p>
+<pre>cd employee-service
+mvn spring-boot:run "-Dspring-boot.run.arguments=--server.port=8083"</pre>
+<p>After about 15 seconds, read employee 1 several times. The gateway found the new instance without any change of settings:</p>
+<pre>X-Instance: employee-service:8083
+X-Instance: employee-service:8081
+X-Instance: employee-service:8083</pre>
+<p><b>5. Crash that instance</b> by ending its Java process in Task Manager. For up to about 20 seconds every second request answers 503, because the registry has not noticed yet. Then all requests go to 8081.</p>
+<p><b>6. Go around the gateway.</b> The service itself checks nothing:</p>
+<pre>GET http://localhost:8081/api/employees      200, without a token</pre>
+
+<h3>Good to know</h3>
+<ul>
+<li><b>Protection at the edge only works if the edge is the only way in.</b> On your machine every port is open. In a real system only the gateway is reachable from outside; step 10 does this with containers.</li>
+<li><b>A token cannot be taken back.</b> It stays valid for an hour, even if auth-service is down or the user is removed. A shorter lifetime reduces the risk.</li>
+<li><b>The shared secret can also create tokens.</b> Larger systems sign with a private key that only the login service has, and check with the public key.</li>
+<li><b>Port 8090, not 8080,</b> because 8080 is often taken by another program.</li>
+</ul>
+
+<h3>What we gained and what it cost</h3>
+<table>
+<tr><th>Gained</th><th>Cost</th></tr>
+<tr><td>Clients know one address</td><td>If the gateway is down, everything is down: production runs several</td></tr>
+<tr><td>Security is written once</td><td>Services trust whoever reaches them directly</td></tr>
+<tr><td>Services can move or multiply unnoticed</td><td>One more network hop for each request</td></tr>
+</table>
+
+<h3>Check your understanding</h3>
+<ol>
+<li>Why can the gateway check a token while auth-service is stopped?</li>
+<li>What must change in the gateway when a third employee-service instance starts?</li>
+<li>Why should business rules, such as "an email must be unique", not move into the gateway?</li>
+</ol>
+
+<h3>Next: step 5, service calls</h3>
+<p>An employee can still be given a department that does not exist. In step 5 employee-service will ask department-service, finding it by name in the same way as the gateway does.</p>
+<h2 class="new">Step 5: Service calls</h2>
+<p><b>Problem.</b> The data is split, but questions are not. "Who is employee 1, and where is their department?" needs both services. And employee-service accepts department 999, because it cannot check it.</p>
+<p><b>Pattern.</b> Synchronous communication: a service calls another service over HTTP and waits for the answer. It finds the other service by name in the registry, as the gateway does since step 4.</p>
+
+<h3>The path of one request</h3>
+<svg viewBox="0 0 700 268" role="img" aria-label="Client calls gateway, gateway looks up employee-service in Consul and calls it, employee-service looks up department-service in Consul and calls it">
+<g font-size="12" text-anchor="middle">
+<rect x="190" y="14" width="420" height="62" fill="#f4f5f8" stroke="#1d2433"/><text x="400" y="32" font-weight="600">Consul: service registry</text><text x="400" y="50" font-size="11">employee-service: localhost:8081</text><text x="400" y="67" font-size="11">department-service: localhost:8082, localhost:8083</text>
+<path d="M235 150V78" stroke="#1d2433" stroke-dasharray="4 3" marker-end="url(#a)"/><text x="243" y="118" font-size="11" text-anchor="start">2. where is employee-service?</text>
+<path d="M425 150V78" stroke="#1d2433" stroke-dasharray="4 3" marker-end="url(#a)"/><text x="433" y="118" font-size="11" text-anchor="start">4. where is department-service?</text>
+<rect x="6" y="152" width="90" height="56" fill="#fff" stroke="#1d2433"/><text x="51" y="185">Client</text>
+<path d="M96 180H168" stroke="#1d2433" marker-end="url(#a)"/><text x="132" y="172" font-size="11">1. call</text>
+<rect x="170" y="152" width="130" height="56" fill="#fff" stroke="#1d2433"/><text x="235" y="177">api-gateway</text><text x="235" y="195" font-size="11">checks the JWT</text>
+<path d="M300 180H358" stroke="#1d2433" marker-end="url(#a)"/><text x="329" y="172" font-size="11">3. call</text>
+<rect x="360" y="152" width="130" height="56" fill="#fbeef0" stroke="#7a1020"/><text x="425" y="177" font-weight="600">employee-service</text><text x="425" y="195" font-size="11">RestClient</text>
+<path d="M490 180H548" stroke="#7a1020" stroke-width="2" marker-end="url(#a)"/><text x="519" y="172" font-size="11">5. call</text>
+<rect x="550" y="152" width="140" height="56" fill="#fbeef0" stroke="#7a1020"/><text x="620" y="177" font-weight="600">department-service</text><text x="620" y="195" font-size="11">RestClient</text>
+<path d="M620 208V240H425V210" fill="none" stroke="#7a1020" stroke-width="2" marker-end="url(#a)"/><text x="522" y="258" font-size="11">the other direction works the same way</text>
+</g></svg>
+<p>Consul only answers the question "where?". The call itself goes straight from service to service: not through Consul, and not back through the gateway. Addresses are kept for 5 seconds, so not every call needs a lookup.</p>
+
+<h3>RestClient with a service name</h3>
+<p><code>RestClient</code> is Spring's HTTP client. One annotation connects it to the registry:</p>
+<pre>// RestClientConfig.java, the same in both services
+@Bean
+@LoadBalanced        // the host in a URL is now a service name
+RestClient.Builder restClientBuilder(RestClientBuilderConfigurer configurer) {
+    return configurer.configure(RestClient.builder());
+}</pre>
+<p>Each service has one class per service it calls. The rest of the code does not know that HTTP is involved.</p>
+<pre>// employee-service: DepartmentClient.java (shortened)
+this.restClient = builder.baseUrl("http://department-service").build();
+
+public Optional&lt;Department&gt; findById(Long id) {
+    try {
+        return Optional.ofNullable(restClient.get()
+                .uri("/api/departments/{id}", id)
+                .retrieve()
+                .body(Department.class));
+    } catch (HttpClientErrorException.NotFound e) {
+        return Optional.empty();                 // a 404 is an answer, not a failure
+    } catch (ResourceAccessException | HttpServerErrorException | IllegalStateException e) {
+        throw new ServiceUnavailableException("department-service", e);      // becomes 503
+    }
+}</pre>
+
+<h3>Who calls whom</h3>
+<table>
+<tr><th>Request to the gateway</th><th>First service</th><th>Calls</th><th>Why</th></tr>
+<tr><td><code>GET /api/employees/{id}/details</code></td><td>employee-service</td><td>department-service</td><td>Employee and department in one answer</td></tr>
+<tr><td><code>POST /api/employees</code></td><td>employee-service</td><td>department-service</td><td>Refuse an unknown department</td></tr>
+<tr><td><code>PUT /api/employees/{id}</code></td><td>employee-service</td><td>department-service</td><td>The same, only if the department changes</td></tr>
+<tr><td><code>GET /api/departments/{id}/employees</code></td><td>department-service</td><td>employee-service</td><td>A department with its people</td></tr>
+</table>
+
+<h3>What changed from step 4</h3>
+<table>
+<tr><th>File</th><th>Change</th></tr>
+<tr><td><code>pom.xml</code> of both services</td><td><code>spring-boot-starter-restclient</code></td></tr>
+<tr><td><code>RestClientConfig</code></td><td>New in both: the load-balanced client shown above</td></tr>
+<tr><td><code>client/</code> packages</td><td>New: <code>DepartmentClient</code> in employee-service, <code>EmployeeClient</code> in department-service</td></tr>
+<tr><td>Controllers</td><td>The new requests, and the check before saving an employee</td></tr>
+<tr><td><code>SlowModeFilter</code></td><td>New training aid: makes department-service slow with one setting</td></tr>
+<tr><td><code>api-gateway</code>, <code>auth-service</code></td><td>No change. The new paths fit the existing routes</td></tr>
+<tr><td><code>docker-compose.yml</code></td><td>Database ports are now 5481, 5482 and 5483</td></tr>
+</table>
+
+<h2 class="new">Run step 5</h2>
+<p>Stop step 4 first: press Ctrl+C in its service terminals and run <code>docker compose stop</code> in <code>04-api-gateway</code>. Ports 8081 to 8084, 8090, 8500 and 5481 to 5483 must be free. Each terminal starts in <code>05-service-calls</code>.</p>
+<pre># Terminal 1: Consul and three databases
+docker compose up -d --wait
+
+# Terminals 2 to 5: one service in each
+cd auth-service         then   mvn spring-boot:run
+cd employee-service     then   mvn spring-boot:run
+cd department-service   then   mvn spring-boot:run
+cd api-gateway          then   mvn spring-boot:run</pre>
+<p>Wait until all four are passing at <code>http://localhost:8500</code>.</p>
+
+<h3>Try it</h3>
+<p>Run <code>api.http</code> from top to bottom. It logs in first. All requests below carry a token.</p>
+<p><b>1. employee-service calls department-service.</b></p>
+<pre>GET http://localhost:8090/api/employees/1/details
+200  {"employee":{"id":1,"firstName":"Ravi", ... ,"departmentId":1},
+      "department":{"id":1,"name":"Engineering","location":"Pune"}}</pre>
+<p>Look at both terminals. Each service has logged its part of the same request:</p>
+<pre>employee-service      GET /api/employees/1/details
+department-service    GET /api/departments/1</pre>
+<p><b>2. The other direction.</b> The salary is not in the answer, because department-service does not read it.</p>
+<pre>GET http://localhost:8090/api/departments/1/employees
+200  {"department":{"id":1,"name":"Engineering", ... },
+      "employees":[ Ravi Kumar, Meera Iyer ]}     (shortened)</pre>
+<p><b>3. An unknown department is refused.</b> In step 1 this was accepted.</p>
+<pre>POST http://localhost:8090/api/employees      { ... "departmentId":999 }
+400  Department does not exist: 999</pre>
+<p><b>4. Load balancing between services.</b> Start a second department-service, wait 15 seconds, and send request 1 four times. Each instance logs two of the calls.</p>
+<pre>cd department-service
+mvn spring-boot:run "-Dspring-boot.run.arguments=--server.port=8083"</pre>
+<p><b>5. Stop department-service</b> (all instances). What needs it fails, the rest works:</p>
+<pre>GET /api/employees/1/details      503  department-service did not answer
+GET /api/employees/1              200</pre>
+<p><b>6. Make it slow instead.</b> Start department-service again. Set <code>response-delay: 5s</code> in <code>consul-config/department-service.yaml</code> and load it:</p>
+<pre>docker compose exec consul sh consul-config/load.sh</pre>
+<p>Request 1 now takes 5 seconds, although nothing is wrong with employee-service. Set the value back to <code>0s</code> and load again.</p>
+
+<h3>Good to know</h3>
+<ul>
+<li><b>Each service has its own copy of the other's data class.</b> <code>Department</code> in employee-service holds only the fields it needs, so department-service can add fields without breaking anyone.</li>
+<li><b>The remote call happens before the database transaction.</b> Otherwise a slow department-service would keep database connections of employee-service busy.</li>
+<li><b>Calls in both directions are shown here for learning.</b> In a real design prefer one direction. Two services that need each other are hard to change separately, and must never call each other in a circle.</li>
+<li><b>The check is not a foreign key.</b> The department may be deleted a moment later. Its employees then show <code>"department": null</code>.</li>
+<li><b>The second call carries no token.</b> The gateway has checked the user, and the services trust each other, as explained in step 4.</li>
+</ul>
+
+<h3>What we gained and what it cost</h3>
+<table>
+<tr><th>Gained</th><th>Cost</th><th>Addressed in</th></tr>
+<tr><td>One request answers a question about both services</td><td>If one service is down, requests of the other fail too</td><td>Step 6, resilience</td></tr>
+<tr><td>Wrong department ids are refused</td><td>A slow service makes its callers slow</td><td>Step 6, resilience</td></tr>
+<tr><td>No addresses in the code</td><td>Deleting a department still leaves its employees behind</td><td>Steps 7 and 8, events and saga</td></tr>
+</table>
+
+<h3>Check your understanding</h3>
+<ol>
+<li>Why does employee-service call department-service directly and not through the gateway?</li>
+<li>Why is a 404 handled differently from a refused connection?</li>
+<li>If a request passes through five services and each is up 99% of the time, how often does it work?</li>
+</ol>
+
+<h3>Next: step 6, resilience</h3>
+<p>A slow or stopped department-service now hurts employee-service. Step 6 protects the caller with a timeout, a retry and a circuit breaker.</p>
 </body></html>

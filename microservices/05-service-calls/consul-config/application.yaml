@@ -1,0 +1,23 @@
+# Consul key: config/application/data
+# Shared by every service.
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate      # tables come from db/init.sql
+    open-in-view: false
+  cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s                                # reuse a list of addresses this long; the default is 35s
+    consul:
+      discovery:
+        hostname: ${SERVICE_HOST:localhost}    # address other services are given for this one
+        query-passing: true                    # callers get healthy instances only; the default is false
+        heartbeat:
+          enabled: true                        # the service reports its own health to Consul
+          ttl: 15s                             # no heartbeat for this long: marked critical
+
+ems:
+  company-name: Vodafone
+#  support-email: helpdesk@example.com
+  support-email: helpdesk@vodafone.com

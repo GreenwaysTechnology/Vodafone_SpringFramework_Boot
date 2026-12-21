@@ -1,0 +1,12 @@
+# Consul key: config/employee-service/data
+# Read only by employee-service. Wins over the shared settings.
+server:
+  port: 8081
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5481/employee_db
+    username: employee
+
+ems:
+  support-email: people-team@example.com

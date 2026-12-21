@@ -1,0 +1,75 @@
+# Step 5 - Service calls: the same servers as step 4.
+name: ems-05-service-calls
+
+services:
+  # Web UI: http://localhost:8500
+  # Dev mode: one node, no access control, data in memory only. For training, not production.
+  consul:
+    image: hashicorp/consul:2.1.1
+    # Loads consul-config/*.yaml on every start, next to the normal Consul agent.
+    entrypoint: ["sh", "-c", "sh /consul-config/load.sh & exec docker-entrypoint.sh agent -dev -client=0.0.0.0"]
+    volumes:
+      - ./consul-config:/consul-config:ro
+    ports:
+      - "127.0.0.1:${CONSUL_PORT:-8500}:8500"
+    healthcheck:
+      test: ["CMD", "consul", "kv", "get", "config/application/data"]   # healthy once settings are loaded
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  employee-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: employee_db
+      POSTGRES_USER: employee
+      POSTGRES_PASSWORD: employeepass
+    ports:
+      - "5481:5432"
+    volumes:
+      - ./employee-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - employee-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U employee -d employee_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  department-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: department_db
+      POSTGRES_USER: department
+      POSTGRES_PASSWORD: departmentpass
+    ports:
+      - "5482:5432"
+    volumes:
+      - ./department-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - department-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U department -d department_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  auth-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: auth
+      POSTGRES_PASSWORD: authpass
+    ports:
+      - "5483:5432"
+    volumes:
+      - ./auth-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - auth-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U auth -d auth_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  employee-data:
+  department-data:
+  auth-data:
