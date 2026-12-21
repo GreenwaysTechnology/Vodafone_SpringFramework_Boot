@@ -1,0 +1,58 @@
+### Step 7 - Events. Run top to bottom on fresh data (docker compose down -v, then up).
+@gateway = http://localhost:8090
+
+### 1. Log in as ADMIN. The token is kept for the requests below.
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "admin123" }
+
+> {% client.global.set("admin", response.body.token); %}
+
+### Log in as EMPLOYEE
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "ravi", "password": "ravi1234" }
+
+> {% client.global.set("employee", response.body.token); %}
+
+### 2. Create an employee (201). employee-service sends the event "employee-created" to Kafka.
+POST {{gateway}}/api/employees
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "firstName": "Kiran", "lastName": "Das", "email": "kiran.das@example.com",
+  "designation": "Accountant", "salary": 60000, "joiningDate": "2026-01-05", "departmentId": 3 }
+
+### 3. A moment later the welcome message is here. Nobody called notification-service.
+GET {{gateway}}/api/notifications
+Authorization: Bearer {{employee}}
+
+### 4. A refused request (409) sends no event: request 3 still shows one message
+POST {{gateway}}/api/employees
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "firstName": "Kiran", "lastName": "Das", "email": "kiran.das@example.com",
+  "designation": "Accountant", "salary": 60000, "joiningDate": "2026-01-05", "departmentId": 3 }
+
+### 5. Stop notification-service, then create another employee: still 201
+POST {{gateway}}/api/employees
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "firstName": "Sita", "lastName": "Rao", "email": "sita.rao@example.com",
+  "designation": "Accountant", "salary": 60000, "joiningDate": "2026-01-05", "departmentId": 3 }
+
+### 6. Start notification-service again. The missed message arrives, within a minute.
+GET {{gateway}}/api/notifications
+Authorization: Bearer {{employee}}
+
+### 7. Limitation: docker compose stop kafka, then send this. 201 after 3 seconds, but the event is lost.
+POST {{gateway}}/api/employees
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "firstName": "Gopal", "lastName": "Menon", "email": "gopal.menon@example.com",
+  "designation": "Accountant", "salary": 60000, "joiningDate": "2026-01-05", "departmentId": 3 }

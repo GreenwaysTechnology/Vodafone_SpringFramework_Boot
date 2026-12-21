@@ -1,0 +1,137 @@
+# Step 8 - Saga and transactional outbox: the same servers as step 7.
+name: ems-08-saga-outbox
+
+services:
+  # Web UI: http://localhost:8500
+  # Dev mode: one node, no access control, data in memory only. For training, not production.
+  consul:
+    image: hashicorp/consul:2.1.1
+    # Loads consul-config/*.yaml on every start, next to the normal Consul agent.
+    entrypoint: ["sh", "-c", "sh /consul-config/load.sh & exec docker-entrypoint.sh agent -dev -client=0.0.0.0"]
+    volumes:
+      - ./consul-config:/consul-config:ro
+    ports:
+      - "127.0.0.1:${CONSUL_PORT:-8500}:8500"
+    healthcheck:
+      test: ["CMD", "consul", "kv", "get", "config/application/data"]   # healthy once settings are loaded
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  employee-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: employee_db
+      POSTGRES_USER: employee
+      POSTGRES_PASSWORD: employeepass
+    ports:
+      - "5511:5432"
+    volumes:
+      - ./employee-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - employee-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U employee -d employee_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  department-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: department_db
+      POSTGRES_USER: department
+      POSTGRES_PASSWORD: departmentpass
+    ports:
+      - "5512:5432"
+    volumes:
+      - ./department-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - department-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U department -d department_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  auth-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: auth
+      POSTGRES_PASSWORD: authpass
+    ports:
+      - "5513:5432"
+    volumes:
+      - ./auth-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - auth-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U auth -d auth_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  notification-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: notification_db
+      POSTGRES_USER: notification
+      POSTGRES_PASSWORD: notificationpass
+    ports:
+      - "5514:5432"
+    volumes:
+      - ./notification-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - notification-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U notification -d notification_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # One broker, for training. Production uses at least three.
+  kafka:
+    image: apache/kafka:4.4.0
+    ports:
+      - "127.0.0.1:9092:9092"
+    # Kafka tells each client which address to use. The services run on this computer and need localhost,
+    # kafka-ui runs in a container and needs the name "kafka". So there are two listeners.
+    environment:
+      KAFKA_LISTENERS: HOST://:9092,DOCKER://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: HOST://localhost:9092,DOCKER://kafka:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: HOST:PLAINTEXT,DOCKER:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: DOCKER
+      # Setting any of these switches off the defaults of the image, so the rest is spelled out too.
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 9092"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Web UI: http://localhost:8086. It has no login, so it is reachable from this computer only.
+  kafka-ui:
+    image: kafbat/kafka-ui:v1.5.1
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_CLUSTERS_0_NAME: ems
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:19092
+    ports:
+      - "127.0.0.1:8086:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  employee-data:
+  department-data:
+  auth-data:
+  notification-data:

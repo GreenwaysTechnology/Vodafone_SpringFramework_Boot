@@ -35,13 +35,13 @@ svg text{font-family:"Segoe UI",Arial,sans-serif;fill:#1d2433}
 <tr><td>3</td><td>03-service-discovery</td><td>Service registry</td><td>Services register in Consul by name (built)</td></tr>
 <tr><td>4</td><td>04-api-gateway</td><td>API gateway</td><td>One entry point, JWT checked at the edge (built)</td></tr>
 <tr><td>5</td><td>05-service-calls</td><td>Synchronous communication</td><td>Services call each other by name with RestClient (built)</td></tr>
-<tr class="now"><td>6</td><td>06-resilience</td><td>Circuit breaker, retry, timeout</td><td>Fallback when a called service is down (built)</td></tr>
-<tr><td>7</td><td>07-events</td><td>Asynchronous messaging</td><td>Kafka and a Notification service</td></tr>
-<tr><td>8</td><td>08-saga-outbox</td><td>Saga, transactional outbox</td><td>Consistency across services</td></tr>
+<tr><td>6</td><td>06-resilience</td><td>Circuit breaker, retry, timeout</td><td>Fallback when a called service is down (built)</td></tr>
+<tr><td>7</td><td>07-events</td><td>Asynchronous messaging</td><td>Kafka and a Notification service (built)</td></tr>
+<tr class="now"><td>8</td><td>08-saga-outbox</td><td>Saga, transactional outbox</td><td>Consistency across services (built)</td></tr>
 <tr><td>9</td><td>09-observability</td><td>Metrics, tracing, health</td><td>Actuator, Micrometer, Zipkin, Grafana</td></tr>
 <tr><td>10</td><td>10-deployment</td><td>Service per container</td><td>Docker images, then Kubernetes</td></tr>
 </table>
-<p>Steps 1 to 6 exist today. Steps 7 to 10 follow the roadmap in the course deck, and their folder names are proposals. The deck uses Spring Cloud Config Server for step 2 and Eureka for step 3; this project uses Consul, which can do both jobs.</p>
+<p>Steps 1 to 8 exist today. Steps 9 and 10 follow the roadmap in the course deck, and their folder names are proposals. The deck uses Spring Cloud Config Server for step 2 and Eureka for step 3; this project uses Consul, which can do both jobs.</p>
 
 <h2 class="new">Step 1: Decomposition</h2>
 <p><b>Problem.</b> In a single application, employees and departments share one codebase, one database and one release. A change to either means redeploying both.</p>
@@ -87,6 +87,8 @@ private Long departmentId;      // a plain id, not @ManyToOne Department</code><
 <pre>microservices/
   Microservices-Step-by-Step-Guide.pdf    this document
   docs/                                   source of this document
+  08-saga-outbox/                         step 8
+  07-events/                              step 7
   06-resilience/                          step 6
   05-service-calls/                       step 5
   04-api-gateway/                         step 4
@@ -808,4 +810,291 @@ POST /api/employees               503  department-service did not answer</pre>
 
 <h3>Next: step 7, events</h3>
 <p>Every call so far makes the caller wait. Step 7 lets a service announce that something happened, and others react in their own time, with Kafka in between.</p>
+<h2 class="new">Step 7: Events</h2>
+<p><b>Problem.</b> New employees should get a welcome message. With what we have, employee-service would call a notification-service and wait for it. Creating an employee would then be slower, and would depend on one more service. The next wish, such as a laptop order, would add one more call.</p>
+<p><b>Pattern.</b> Asynchronous messaging: employee-service only announces what happened, "employee created". It does not know who listens. Kafka keeps the announcement, and every interested service reads it when it is ready.</p>
+
+<h3>The path of one event</h3>
+<svg viewBox="0 0 700 196" role="img" aria-label="employee-service saves the employee, answers the client and sends an event to Kafka. notification-service reads it later and stores a message.">
+<g font-size="12" text-anchor="middle">
+<rect x="6" y="20" width="96" height="60" fill="#fff" stroke="#1d2433"/><text x="54" y="46">Client</text><text x="54" y="64" font-size="11">via gateway</text>
+<path d="M102 40H176" stroke="#1d2433" marker-end="url(#a)"/><text x="139" y="32" font-size="11">1. POST</text>
+<path d="M178 64H104" stroke="#1d2433" marker-end="url(#a)"/><text x="141" y="80" font-size="11">4. 201</text>
+<rect x="178" y="20" width="130" height="60" fill="#fbeef0" stroke="#7a1020"/><text x="243" y="54" font-weight="600">employee-service</text>
+<path d="M308 50H376" stroke="#7a1020" stroke-width="2" marker-end="url(#a)"/><text x="341" y="38" font-size="11">3. send</text>
+<rect x="378" y="14" width="126" height="72" fill="#f4f5f8" stroke="#1d2433"/><text x="441" y="40" font-weight="600">Kafka</text><text x="441" y="57" font-size="11">topic</text><text x="441" y="73" font-size="11">employee-created</text>
+<path d="M556 50H506" stroke="#7a1020" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#a)"/><text x="530" y="38" font-size="11">5. read</text>
+<rect x="558" y="20" width="136" height="60" fill="#fbeef0" stroke="#7a1020"/><text x="626" y="54" font-weight="600">notification-service</text>
+<path d="M243 80V134" stroke="#1d2433" marker-end="url(#a)"/><text x="251" y="112" font-size="11" text-anchor="start">2. save, commit</text>
+<rect x="188" y="136" width="110" height="42" rx="10" fill="#fff" stroke="#1d2433"/><text x="243" y="161">employee_db</text>
+<path d="M626 80V134" stroke="#1d2433" marker-end="url(#a)"/><text x="618" y="112" font-size="11" text-anchor="end">6. store message</text>
+<rect x="568" y="136" width="116" height="42" rx="10" fill="#fff" stroke="#1d2433"/><text x="626" y="161">notification_db</text>
+</g></svg>
+<p>Steps 5 and 6 may happen a few milliseconds later, or an hour later if notification-service is stopped. The client does not notice.</p>
+
+<h3>Call or event?</h3>
+<table>
+<tr><th></th><th>Call (step 5)</th><th>Event (step 7)</th></tr>
+<tr><td>Meaning</td><td>"Tell me", or "do this"</td><td>"This has happened"</td></tr>
+<tr><td>The sender</td><td>Knows the receiver and waits</td><td>Knows only the topic, and goes on</td></tr>
+<tr><td>Receiver is down</td><td>The request fails or needs a fallback</td><td>The event waits in Kafka</td></tr>
+<tr><td>Use it when</td><td>You need the answer now: does department 3 exist?</td><td>Others should react: welcome the new employee</td></tr>
+</table>
+<p>This project uses both. The department check is still a call, because the answer decides whether the employee is saved.</p>
+
+<h3>Kafka in four words</h3>
+<table>
+<tr><th>Word</th><th>Meaning</th><th>Here</th></tr>
+<tr><td>Topic</td><td>A named list of events. Reading does not remove them</td><td><code>employee-created</code></td></tr>
+<tr><td>Partition</td><td>A topic is split into parts, so several readers can share the work. Order is kept inside one part</td><td>3</td></tr>
+<tr><td>Key</td><td>Events with the same key go to the same partition</td><td>The employee id</td></tr>
+<tr><td>Consumer group</td><td>Kafka remembers how far each group has read. Instances of one service form one group</td><td><code>notification-service</code></td></tr>
+</table>
+
+<h3>Sending the event</h3>
+<p>The event is a fact with the data that readers need. The salary is left out, because every reader would see it.</p>
+<pre>// EmployeeCreated.java
+public record EmployeeCreated(UUID eventId, Long employeeId, String firstName,
+                              String lastName, String email, Long departmentId) { ... }
+
+// EmployeeService.java, create()
+repository.save(employee);
+events.publishEvent(EmployeeCreated.of(employee));      // only inside this application
+
+// EmployeeEventPublisher.java (shortened): to Kafka, after the commit
+@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+public void on(EmployeeCreated event) {
+    kafka.send("employee-created", event.employeeId().toString(), json.writeValueAsString(event));
+}</pre>
+<p>Waiting for the commit matters. Otherwise a welcome message could go out for an employee whose transaction was rolled back.</p>
+
+<h3>Receiving it</h3>
+<pre>// notification-service: EmployeeEventListener.java (shortened)
+@KafkaListener(topics = "employee-created")
+public void on(String message) {
+    EmployeeCreated event = json.readValue(message, EmployeeCreated.class);
+    if (repository.existsByEventId(event.eventId())) {
+        return;                                          // handled before
+    }
+    repository.save(new Notification(event.eventId(), event.email(),
+            "Welcome to the company, " + event.firstName() + "!"));
+}</pre>
+<p>Kafka delivers an event at least once, so sometimes twice, for example after a crash. The <code>eventId</code> makes the second delivery harmless. A receiver that can handle repeats is called idempotent.</p>
+
+<h3>What changed from step 6</h3>
+<table>
+<tr><th>File</th><th>Change</th></tr>
+<tr><td><code>notification-service/</code></td><td>New, port 8085, with its own database. It stores the message; a real one would send a mail</td></tr>
+<tr><td>employee-service</td><td><code>spring-boot-starter-kafka</code>, the <code>event/</code> package, <code>KafkaTopics</code>, and one line in <code>create()</code></td></tr>
+<tr><td><code>consul-config/</code></td><td>Kafka address and timeouts in <code>application.yaml</code>, settings of the new service, one more gateway route</td></tr>
+<tr><td><code>docker-compose.yml</code></td><td>Kafka on port 9092, its web UI on port 8086, a fourth database. Database ports are now 5501 to 5504</td></tr>
+<tr><td>department-service, auth-service, api-gateway</td><td>No code change</td></tr>
+</table>
+
+<h2 class="new">Run step 7</h2>
+<p>Stop step 6 first: press Ctrl+C in its service terminals and run <code>docker compose stop</code> in <code>06-resilience</code>. Ports 8081 to 8086, 8090, 8500, 9092 and 5501 to 5504 must be free. Each terminal starts in <code>07-events</code>.</p>
+<pre># Terminal 1: Consul, Kafka, Kafka UI and four databases
+docker compose up -d --wait
+
+# Terminals 2 to 6: one service in each
+cd auth-service           then   mvn spring-boot:run
+cd employee-service       then   mvn spring-boot:run
+cd department-service     then   mvn spring-boot:run
+cd notification-service   then   mvn spring-boot:run
+cd api-gateway            then   mvn spring-boot:run</pre>
+<p>Wait until all five are passing at <code>http://localhost:8500</code>. Two web pages now show what is going on:</p>
+<table>
+<tr><th>Address</th><th>Shows</th></tr>
+<tr><td><code>http://localhost:8500</code></td><td>Consul: settings, and which services are running</td></tr>
+<tr><td><code>http://localhost:8086</code></td><td>Kafka UI: topics, the events in them, and how far each reader has come</td></tr>
+</table>
+
+<h3>Try it</h3>
+<p>Run <code>api.http</code> from top to bottom. Its comments say when to stop and start something.</p>
+<p><b>1. Create an employee, then read the notifications.</b></p>
+<pre>POST http://localhost:8090/api/employees         201
+GET  http://localhost:8090/api/notifications     200
+[ { "recipient": "kiran.das@example.com", "message": "Welcome to the company, Kiran!", ... } ]</pre>
+<p><b>2. Look at the event itself.</b> Open Kafka UI, then <b>Topics</b>, <code>employee-created</code>, <b>Messages</b>. The key is the employee id, the value is the event:</p>
+<pre>{"eventId":"64f9f4c3-...","employeeId":5,"firstName":"Kiran", ... ,"departmentId":3}</pre>
+<p>Looking at an event does not remove it, and takes nothing away from notification-service.</p>
+<p><b>3. A refused request sends no event.</b> Send the same employee again: 409, and still one notification.</p>
+<p><b>4. Stop notification-service</b> and create another employee. The answer is 201, as fast as before. In Kafka UI, open <b>Consumers</b>, <code>notification-service</code>: the lag is 1, so one event is waiting. Start the service again: within a minute the missed message appears and the lag is back to 0.</p>
+<p><b>5. Send an event twice.</b> In Kafka UI, copy the value of an event. Choose <b>Produce Message</b> on the topic page, paste it as the value and send it. The log of notification-service says <code>was handled before, ignored</code>, and there is no second message.</p>
+<p>Now send the value <code>not json</code>. It is logged as an error and skipped, so it does not block the events behind it.</p>
+<p><b>6. The weak spot.</b> Stop Kafka and create an employee:</p>
+<pre>docker compose stop kafka
+POST http://localhost:8090/api/employees     201, after 3 seconds
+employee-service log:  Event lost: EmployeeCreated[...]</pre>
+<p>The employee is saved, but the welcome message will never come, even after <code>docker compose start kafka</code>. The database and Kafka are two systems, and no transaction covers both. Step 8 solves this.</p>
+
+<h3>Good to know</h3>
+<ul>
+<li><b>The data is correct a little later.</b> Between the 201 and the notification there is a short gap. This is called eventual consistency.</li>
+<li><b>Both services declare the topic.</b> Whoever starts first creates it with three partitions. If only employee-service did, Kafka could create it with one when the listener starts first, and events in the other two would be read minutes late.</li>
+<li><b>An event is a contract.</b> Adding a field is safe, because readers ignore what they do not know. Renaming or removing one breaks them.</li>
+<li><b>A failing listener tries again every second</b>, for example while its database is down. Only messages that can never work are skipped. Larger systems move those to a separate topic, a dead letter topic.</li>
+<li><b>Kafka has two addresses.</b> The services run on your computer and use <code>localhost:9092</code>. Kafka UI runs in a container, where localhost means the container itself, so it uses <code>kafka:19092</code>.</li>
+<li><b>Kafka UI has no login here</b>, and can change and delete topics. It can only be reached from your own computer.</li>
+<li><b>Kafka runs with one broker here.</b> Production uses at least three, so that no event is lost with a machine.</li>
+</ul>
+
+<h3>What we gained and what it cost</h3>
+<table>
+<tr><th>Gained</th><th>Cost</th><th>Addressed in</th></tr>
+<tr><td>Creating an employee does not wait for notifications</td><td>The notification comes later, and clients must accept that</td><td>Stays, by design</td></tr>
+<tr><td>New listeners need no change in employee-service</td><td>An event is lost if Kafka is down at that moment</td><td>Step 8, transactional outbox</td></tr>
+<tr><td>Events wait for a stopped service</td><td>The path of a request is harder to follow</td><td>Step 9, observability</td></tr>
+</table>
+
+<h3>Check your understanding</h3>
+<ol>
+<li>Why is the department check still a call and not an event?</li>
+<li>What could go wrong if the event was sent before the commit?</li>
+<li>A payroll service should also learn about new employees. What has to change in employee-service?</li>
+</ol>
+
+<h3>Next: step 8, saga and transactional outbox</h3>
+<p>Two gaps are left: an event can get lost, and deleting a department leaves its employees behind. Step 8 closes both, by storing events in the database first and by letting services agree on a change step by step.</p>
+<h2 class="new">Step 8: Saga and transactional outbox</h2>
+<p>Step 7 left two gaps. Both have the same cause: a change touches two systems, and no database transaction covers both.</p>
+<table>
+<tr><th>Gap</th><th>The two systems</th><th>Pattern</th></tr>
+<tr><td>An event is lost when Kafka is down</td><td>A database and Kafka</td><td>Transactional outbox</td></tr>
+<tr><td>Deleting a department leaves its employees behind</td><td>The databases of two services</td><td>Saga</td></tr>
+</table>
+
+<h3>Pattern 1: transactional outbox</h3>
+<p>Do not send the event. Store it in a table of your own database, in the same transaction as the change. Either both are saved or neither is. A small job, the relay, carries the stored events to Kafka.</p>
+<svg viewBox="0 0 700 150" role="img" aria-label="employee-service writes employee and event in one transaction, a relay reads the outbox table every second and sends to Kafka">
+<g font-size="12" text-anchor="middle">
+<rect x="6" y="46" width="130" height="58" fill="#fbeef0" stroke="#7a1020"/><text x="71" y="72" font-weight="600">employee-service</text><text x="71" y="90" font-size="11">create()</text>
+<path d="M136 75H226" stroke="#1d2433" marker-end="url(#a)"/><text x="181" y="66" font-size="11">1 transaction</text>
+<rect x="228" y="10" width="170" height="130" rx="10" fill="#fff" stroke="#1d2433"/><text x="313" y="30" font-weight="600">employee_db</text>
+<rect x="244" y="42" width="138" height="38" fill="#f4f5f8" stroke="#1d2433"/><text x="313" y="65">employees</text>
+<rect x="244" y="90" width="138" height="38" fill="#fbeef0" stroke="#7a1020"/><text x="313" y="113" font-weight="600">outbox</text>
+<path d="M382 109H466" stroke="#7a1020" stroke-width="2" marker-end="url(#a)"/><text x="432" y="126" font-size="11">each second</text>
+<rect x="468" y="80" width="90" height="58" fill="#fbeef0" stroke="#7a1020"/><text x="513" y="106" font-weight="600">relay</text><text x="513" y="124" font-size="11">marks as sent</text>
+<path d="M558 109H608" stroke="#7a1020" stroke-width="2" marker-end="url(#a)"/>
+<rect x="610" y="80" width="84" height="58" fill="#f4f5f8" stroke="#1d2433"/><text x="652" y="113" font-weight="600">Kafka</text>
+</g></svg>
+<pre>// EmployeeService.java, create(): one transaction
+repository.save(employee);
+outbox.add("employee-created", employee.getId(), EmployeeCreated.of(employee));
+
+// OutboxRelay.java (shortened)
+@Scheduled(fixedDelay = 1000)
+@Transactional
+public void sendWaitingEvents() {
+    for (OutboxEvent event : repository.lockUnsent()) {
+        kafka.send(event.getTopic(), event.getKey(), event.getPayload()).join();   // wait for the OK
+        event.markSent();
+    }
+}</pre>
+<p>If Kafka does not answer, the event stays in the table and is tried again. If the relay crashes after sending but before marking, the event is sent twice. That is fine: since step 7 the readers ignore repeats.</p>
+
+<h3>Pattern 2: saga</h3>
+<p>A saga replaces one big transaction with several small ones, one per service. Each step tells the next service through an event. If a later step says no, the earlier ones are undone by a new change, the compensation.</p>
+<p>The rule here: a department may be deleted only when nobody works there. Only employee-service knows that.</p>
+<svg viewBox="0 0 700 226" role="img" aria-label="Step 1 department-service marks the department as DELETING, step 2 employee-service decides, step 3 department-service deletes it or sets it back to ACTIVE">
+<g font-size="12" text-anchor="middle">
+<text x="105" y="16" font-weight="600">department-service</text><text x="350" y="16" font-size="11">Kafka topics</text><text x="595" y="16" font-weight="600">employee-service</text>
+<rect x="6" y="28" width="198" height="48" fill="#fbeef0" stroke="#7a1020"/><text x="105" y="48" font-weight="600">1. DELETING</text><text x="105" y="65" font-size="11">the client gets 202</text>
+<path d="M204 52H494" stroke="#7a1020" stroke-width="2" marker-end="url(#a)"/><text x="350" y="44" font-size="11">department-deletion-requested</text>
+<rect x="496" y="28" width="198" height="84" fill="#fbeef0" stroke="#7a1020"/><text x="595" y="50" font-weight="600">2. Does anyone work there?</text><text x="595" y="70" font-size="11">no: approve, and close the</text><text x="595" y="85" font-size="11">department for new employees</text><text x="595" y="102" font-size="11">yes: refuse</text>
+<path d="M595 112V128H105V146" fill="none" stroke="#7a1020" stroke-width="2" marker-end="url(#a)"/><text x="350" y="120" font-size="11">department-deletion-decided</text>
+<rect x="6" y="148" width="198" height="32" fill="#f4f5f8" stroke="#1d2433"/><text x="105" y="169" font-weight="600">3. Read the answer</text>
+<path d="M204 164H274" stroke="#1d2433" marker-end="url(#a)"/><text x="239" y="156" font-size="11">approved</text><rect x="276" y="148" width="150" height="32" fill="#fff" stroke="#1d2433"/><text x="351" y="169">department deleted</text>
+<path d="M105 180V206H274" fill="none" stroke="#1d2433" marker-end="url(#a)"/><text x="188" y="200" font-size="11">refused</text><rect x="276" y="190" width="240" height="32" fill="#fff" stroke="#1d2433"/><text x="396" y="211">undo: ACTIVE again, with a note</text>
+</g></svg>
+<p>No service is in charge. Each one reacts to events, which is called choreography. The alternative is orchestration: one component tells the others what to do. It is easier to follow when a saga has many steps.</p>
+
+<h3>The three steps in code</h3>
+<pre>// 1. department-service: DepartmentService.requestDeletion()
+department.startDeletion(deletionId);                                   // status DELETING
+outbox.add("department-deletion-requested", id, new DepartmentDeletionRequested(deletionId, id));
+
+// 2. employee-service: DepartmentDeletionService.decide() (shortened)
+deletions.lockDepartment(departmentId);
+if (deletions.existsById(request.deletionId())) return;                 // decided before
+long count = employees.countByDepartmentId(departmentId);
+deletions.save(new DepartmentDeletion(deletionId, departmentId, count == 0));
+outbox.add("department-deletion-decided", departmentId, ...);
+
+// 3. department-service: DepartmentService.finishDeletion() (shortened)
+if (!decision.deletionId().equals(department.getDeletionId())) return;  // not the running deletion
+if (decision.approved()) repository.delete(department);
+else department.cancelDeletion("Not deleted: employees still working here: " + count);</pre>
+<p>Every step is one local transaction, and every event goes through the outbox. The saga therefore cannot stop halfway: if a service is down, it waits.</p>
+
+<h3>What changed from step 7</h3>
+<table>
+<tr><th>File</th><th>Change</th></tr>
+<tr><td><code>outbox/</code> in both services</td><td>New: the table's entity, <code>Outbox</code> to add events, <code>OutboxRelay</code> to send them</td></tr>
+<tr><td>employee-service</td><td><code>EmployeeEventPublisher</code> is gone. New: <code>DepartmentDeletionService</code> (step 2) and its listener. <code>create()</code> and <code>update()</code> refuse a closed department</td></tr>
+<tr><td>department-service</td><td>Now uses Kafka. Departments have a <code>status</code> and a <code>note</code>. <code>DELETE</code> answers 202 instead of 204</td></tr>
+<tr><td><code>db/init.sql</code> of both</td><td>Tables <code>outbox</code> and <code>department_deletions</code>, new columns in <code>departments</code></td></tr>
+<tr><td><code>docker-compose.yml</code></td><td>Database ports are now 5511 to 5514</td></tr>
+<tr><td>notification-service, auth-service, api-gateway</td><td>No code change</td></tr>
+</table>
+
+<h2 class="new">Run step 8</h2>
+<p>Stop step 7 first: press Ctrl+C in its service terminals and run <code>docker compose stop</code> in <code>07-events</code>. Ports 8081 to 8086, 8090, 8500, 9092 and 5511 to 5514 must be free. Each terminal starts in <code>08-saga-outbox</code>.</p>
+<pre># Terminal 1: Consul, Kafka, Kafka UI and four databases
+docker compose up -d --wait
+
+# Terminals 2 to 6: one service in each
+cd auth-service           then   mvn spring-boot:run
+cd employee-service       then   mvn spring-boot:run
+cd department-service     then   mvn spring-boot:run
+cd notification-service   then   mvn spring-boot:run
+cd api-gateway            then   mvn spring-boot:run</pre>
+<p>Wait until all five are passing at <code>http://localhost:8500</code>. Kafka UI is at <code>http://localhost:8086</code>.</p>
+
+<h3>Try it</h3>
+<p>Run <code>api.http</code> from top to bottom. Its comments say when to stop and start something.</p>
+<p><b>1. The saga succeeds.</b> Create an empty department and delete it:</p>
+<pre>POST   /api/departments      201  { "id": 4, "name": "Legal", "status": "ACTIVE", ... }
+DELETE /api/departments/4    202  { "id": 4, "name": "Legal", "status": "DELETING", ... }
+GET    /api/departments/4    404  a few seconds later</pre>
+<p><b>2. The saga is undone.</b> Arun works in Finance:</p>
+<pre>DELETE /api/departments/3    202  "status": "DELETING"
+GET    /api/departments/3    200  "status": "ACTIVE",
+                                  "note": "Not deleted: employees still working here: 1"</pre>
+<p>Move Arun to department 1 and delete Finance again. Now it works.</p>
+<p><b>3. Follow it in Kafka UI.</b> The topics <code>department-deletion-requested</code> and <code>department-deletion-decided</code> hold one message each per attempt, with the same <code>deletionId</code>.</p>
+<p><b>4. A service is missing.</b> Stop employee-service and delete an empty department. It stays in <code>DELETING</code>. Start employee-service: within a minute the saga finishes by itself.</p>
+<p><b>5. Kafka is missing.</b> In step 7 this lost the event:</p>
+<pre>docker compose stop kafka
+POST /api/employees          201, at once, not after 3 seconds</pre>
+<p>The event is waiting in the table, where <code>sent_at</code> is empty:</p>
+<pre>docker compose exec employee-db psql -U employee employee_db -c "SELECT id, topic, sent_at FROM outbox"</pre>
+<p>Run <code>docker compose start kafka</code>. A few seconds later the row is marked as sent, and the notification is there.</p>
+
+<h3>Good to know</h3>
+<ul>
+<li><b>202 means "accepted", not "done".</b> The client has to look again to learn the result. This is the price of not waiting for another service.</li>
+<li><b>Others can see the steps in between.</b> A database transaction hides unfinished work, a saga does not. The status <code>DELETING</code> says openly that something is going on.</li>
+<li><b>A compensation is not a rollback.</b> It is a new change that repairs the old one. Some things cannot be undone, such as a mail that was sent, so they belong at the end of a saga.</li>
+<li><b>Someone could join while the department is being deleted.</b> employee-service closes the department in the same transaction as its approval, and a lock per department keeps the two from overlapping.</li>
+<li><b>The outbox table grows.</b> A real system deletes rows that were sent some days ago. Large systems often replace the relay with a tool that reads the database log, such as Debezium.</li>
+</ul>
+
+<h3>What we gained and what it cost</h3>
+<table>
+<tr><th>Gained</th><th>Cost</th><th>Addressed in</th></tr>
+<tr><td>No event is lost when Kafka is down</td><td>Events arrive up to a second later</td><td>Stays, by design</td></tr>
+<tr><td>No employees without a department</td><td>A delete has an "in progress" state that clients must understand</td><td>Stays, by design</td></tr>
+<tr><td>Services can be down during a saga</td><td>One action is spread over two services, three transactions and two topics</td><td>Step 9, observability</td></tr>
+</table>
+
+<h3>Check your understanding</h3>
+<ol>
+<li>Why is it not enough to send the event first and save the employee afterwards?</li>
+<li>What would happen if the relay marked an event as sent before sending it?</li>
+<li>Why does the answer of employee-service carry the <code>deletionId</code> and not only the department id?</li>
+</ol>
+
+<h3>Next: step 9, observability</h3>
+<p>One click now runs through several services and topics. When something is slow or stuck, where do you look? Step 9 adds metrics, and traces that follow one request through the whole system.</p>
 </body></html>

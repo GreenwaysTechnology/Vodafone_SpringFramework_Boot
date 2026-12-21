@@ -1,0 +1,64 @@
+### Step 8 - Saga and transactional outbox. Run top to bottom on fresh data (docker compose down -v, then up).
+@gateway = http://localhost:8090
+
+### 1. Log in as ADMIN. The token is kept for the requests below.
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "admin123" }
+
+> {% client.global.set("admin", response.body.token); %}
+
+### Log in as EMPLOYEE
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "ravi", "password": "ravi1234" }
+
+> {% client.global.set("employee", response.body.token); %}
+
+### Saga, good case
+### 2. A new department without employees. It gets id 4.
+POST {{gateway}}/api/departments
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "name": "Legal", "location": "Delhi" }
+
+### 3. Delete it: 202, status DELETING. The answer of employee-service is still missing.
+DELETE {{gateway}}/api/departments/4
+Authorization: Bearer {{admin}}
+
+### 4. A few seconds later it is gone (404)
+GET {{gateway}}/api/departments/4
+Authorization: Bearer {{employee}}
+
+### Saga, undo
+### 5. Delete Finance, where Arun works: 202 as well
+DELETE {{gateway}}/api/departments/3
+Authorization: Bearer {{admin}}
+
+### 6. A few seconds later it is ACTIVE again, and "note" says why
+GET {{gateway}}/api/departments/3
+Authorization: Bearer {{employee}}
+
+### 7. Move Arun to Engineering, then send requests 5 and 6 again: now it is deleted
+PUT {{gateway}}/api/employees/4
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "firstName": "Arun", "lastName": "Nair", "email": "arun.nair@example.com",
+  "designation": "Analyst", "salary": 70000, "joiningDate": "2024-01-15", "departmentId": 1 }
+
+### Outbox
+### 8. docker compose stop kafka, then create an employee: 201 at once
+POST {{gateway}}/api/employees
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "firstName": "Gopal", "lastName": "Menon", "email": "gopal.menon@example.com",
+  "designation": "Accountant", "salary": 60000, "joiningDate": "2026-01-05", "departmentId": 1 }
+
+### 9. No message for Gopal yet. docker compose start kafka, and it arrives. In step 7 it was lost.
+GET {{gateway}}/api/notifications
+Authorization: Bearer {{employee}}
